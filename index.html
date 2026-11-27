@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contract Farming Registry</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: ledger-style registry. Header + live totals, search and crop filters, then one gold-banded ledger card per contract farming company, with an add/edit panel above the grid. */
+:root{
+  --font-display:'Bricolage Grotesque',system-ui,sans-serif;
+  --font-body:'IBM Plex Sans',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  --bg:#f1f4ee;
+  --surface:#ffffff;
+  --ink:#16271f;
+  --muted:#56665d;
+  --line:#d7ded3;
+  --accent:#1e5c44;
+  --on-accent:#ffffff;
+  --band:#e3a82b;
+  --band-ink:#2b1e00;
+  --total:#b0301d;
+  --total-bg:#fbeae6;
+  --field:#fbfcfa;
+  --ok:#1e6b3f;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1612;--surface:#16211b;--ink:#e6eee8;--muted:#92a398;--line:#28382f;
+    --accent:#5fc79c;--on-accent:#06140d;--band:#c99118;--band-ink:#1b1300;
+    --total:#ff8f7a;--total-bg:#2c1c18;--field:#111a15;--ok:#7fd9a3;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1612;--surface:#16211b;--ink:#e6eee8;--muted:#92a398;--line:#28382f;
+  --accent:#5fc79c;--on-accent:#06140d;--band:#c99118;--band-ink:#1b1300;
+  --total:#ff8f7a;--total-bg:#2c1c18;--field:#111a15;--ok:#7fd9a3;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.45;
+  margin:0;padding-bottom:56px;
+}
+.hero{
+  position:relative;color:#fff;
+  background:linear-gradient(180deg,rgba(6,22,14,.58) 0%,rgba(6,22,14,.72) 60%,rgba(6,22,14,.88) 100%),url(hero.jpg) center 62%/cover no-repeat #10301f;
+  padding-block:clamp(48px,9vw,96px) clamp(28px,4vw,44px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.hero-in{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:clamp(28px,5vw,52px)}
+.hero h1{font-size:clamp(34px,6.4vw,64px);line-height:1.02;max-width:16ch;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+.hero .sub{color:rgba(255,255,255,.88);font-size:clamp(15px,2vw,18px);max-width:54ch;margin-top:14px;text-shadow:0 1px 12px rgba(0,0,0,.35)}
+.hero .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:640px}
+.hero .stats li{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:8px;padding:12px 16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.hero .stats b{color:#fff;font-size:clamp(20px,3.4vw,30px)}
+.hero .stats span{color:rgba(255,255,255,.82)}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px;padding-block:28px 0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px}
+h1{font-family:var(--font-display);font-weight:800;font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{margin:6px 0 0;color:var(--muted);max-width:52ch}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
+.stats li{display:flex;flex-direction:column;gap:2px;min-width:0}
+.stats b{font-family:var(--font-mono);font-weight:500;font-size:22px;font-variant-numeric:tabular-nums}
+.stats span{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.search{flex:1 1 240px;min-width:0}
+input,select,button{font:inherit;color:inherit}
+input[type=search],input[type=text],input[type=number],select{
+  width:100%;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:6px;background:var(--field);
+}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:6px;font-weight:500}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+button.primary:hover{filter:brightness(1.07)}
+button[disabled]{opacity:.55;cursor:not-allowed}
+button.link{border:0;background:none;padding:2px 6px;font-size:12px;font-weight:600;color:var(--band-ink);text-decoration:underline;text-underline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:5px 11px;border-radius:999px;font-size:13px;background:transparent}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{font-family:var(--font-mono);opacity:.7;margin-left:4px}
+.status{min-height:20px;color:var(--ok);font-size:13px;font-weight:600}
+
+/* form panel */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:16px;border-top:4px solid var(--band)}
+.panel h2{margin:0;font-family:var(--font-display);font-size:22px}
+.field{display:flex;flex-direction:column;gap:6px}
+.rows{display:flex;flex-direction:column;gap:10px}
+.rowhead,.roweditor{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1.4fr) 40px;gap:8px;align-items:center}
+.rowhead{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.roweditor button{padding:8px 0;text-align:center}
+.formfoot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.live{font-size:13px;color:var(--muted)}
+.live b{font-family:var(--font-mono);color:var(--total);font-size:18px;font-weight:500;margin-left:6px}
+.actions{display:flex;gap:10px;flex-wrap:wrap}
+.err{margin:0;color:var(--total);font-size:13px;min-height:0}
+@media (max-width:640px){
+  .rowhead{display:none}
+  .roweditor{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;padding:10px;border:1px solid var(--line);border-radius:6px}
+  .roweditor .c-crop{grid-column:1 / 3}
+  .roweditor .c-x{grid-row:1;grid-column:3}
+}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.card .band{background:var(--band);color:var(--band-ink);padding:10px 12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.card h3{margin:0;font-family:var(--font-display);font-size:16px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.band .tools{display:flex;flex-shrink:0}
+.tablewrap{flex:1;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;text-align:left;padding:8px 12px 6px;border-bottom:1px solid var(--line)}
+td{padding:7px 12px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+tr:last-child td{border-bottom:0}
+th.n,td.n{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.n small{color:var(--muted);font-size:11px;margin-left:3px}
+.foot{display:flex;justify-content:space-between;align-items:baseline;padding:9px 12px;background:var(--total-bg);border-top:1px solid var(--line)}
+.foot span{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.foot b{font-family:var(--font-mono);font-weight:500;color:var(--total);font-size:18px;font-variant-numeric:tabular-nums}
+.confirm{padding:10px 12px;background:var(--total-bg);display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.confirm button{padding:5px 10px;font-size:13px}
+
+.note{color:var(--muted);font-size:13px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.note p{margin:0;max-width:70ch}
+.note button.link{color:var(--accent);padding:0}
+#reset-confirm{display:inline-flex;gap:8px;flex-wrap:wrap;align-items:center}
+#reset-confirm button{padding:5px 10px;font-size:13px}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:40px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;color:var(--muted)}
+.empty h2{margin:0;font-family:var(--font-display);color:var(--ink);font-size:20px}
+.empty p{margin:0;max-width:46ch}
+/* upload panel */
+input[type=file]{width:100%;min-width:0;padding:9px;border:1px dashed var(--line);border-radius:6px;background:var(--field)}
+input[type=checkbox]{width:auto;accent-color:var(--accent)}
+label.check{display:flex;gap:8px;align-items:center;font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:500}
+.hint{margin:0;color:var(--muted);font-size:14px;max-width:70ch}
+.hint b{color:var(--ink)}
+ul.plain{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+ul.plain li{display:flex;justify-content:space-between;gap:12px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+ul.plain li:last-child{border-bottom:0}
+ul.plain li span{font-family:var(--font-mono);color:var(--muted);white-space:nowrap}
+ul.issues{margin:8px 0 0;padding-left:18px;color:var(--total);font-size:13px}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--accent)}}
+
+/* Cambodia map */
+.mapbox{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px 20px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+.mapbox h2{margin:0 0 4px;font-family:var(--font-display);font-size:22px}
+.maphead{grid-column:1 / -1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 16px}
+.maphead p{margin:0;color:var(--muted);font-size:13px}
+.kh-map{width:100%;height:auto;display:block}
+.kh-map path{stroke:var(--surface);stroke-width:1.2;stroke-linejoin:round;cursor:pointer;transition:opacity .15s}
+.kh-map path:hover{opacity:.8}
+.kh-map path:focus-visible{outline:none;stroke:var(--ink);stroke-width:2.5}
+.kh-map path.sel{stroke:var(--ink);stroke-width:2.5}
+.kh-map text{font-family:var(--font-mono);font-size:22px;font-weight:600;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.6);stroke-width:4px;pointer-events:none;text-anchor:middle;dominant-baseline:middle}
+.legend{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:120px;height:10px;border-radius:2px;background:linear-gradient(90deg,var(--map-lo),var(--map-hi))}
+.legend em{font-style:normal;display:inline-flex;align-items:center;gap:6px;margin-left:10px}
+.legend em::before{content:"";width:12px;height:10px;border-radius:2px;background:var(--map-none)}
+.mapside{display:flex;flex-direction:column;gap:12px;min-width:0}
+.mapside .pick{border:1px solid var(--line);border-top:4px solid var(--band);border-radius:6px;padding:12px 14px;background:var(--field)}
+.mapside .pick h3{margin:0;font-family:var(--font-display);font-size:18px}
+.mapside .pick b{font-family:var(--font-mono);font-weight:500;color:var(--total);font-size:20px}
+.mapside .pick p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.rank{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.rank li button{width:100%;display:flex;justify-content:space-between;gap:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:7px 2px;font-size:14px;text-align:left}
+.rank li button[aria-pressed=true]{font-weight:700}
+.rank li span{font-family:var(--font-mono);color:var(--muted);white-space:nowrap}
+.unplaced{margin:0;color:var(--muted);font-size:13px}
+.card .prov{display:block;font-family:var(--font-body);font-size:12px;font-weight:600;opacity:.75;margin-top:2px}
+:root{--map-lo:#d9eadf;--map-hi:#1e5c44;--map-none:#e6e9e3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--map-lo:#24453a;--map-hi:#5fc79c;--map-none:#222d27}}
+:root[data-theme="dark"]{--map-lo:#24453a;--map-hi:#5fc79c;--map-none:#222d27}
+@media (max-width:760px){.mapbox{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-in">
+    <div>
+      <h1>Contract Farming Registry</h1>
+      <p class="sub">Every contract farming company with its crops, hectares and timing. Add a new one, fix a name, or search by crop.</p>
+    </div>
+    <ul class="stats" aria-label="Summary">
+      <li><b id="s-count">0</b><span>Contract farms</span></li>
+      <li><b id="s-ha">0</b><span>Total hectares</span></li>
+      <li><b id="s-crops">0</b><span>Crop types</span></li>
+    </ul>
+  
+  </div>
+</header>
+<div class="wrap">
+
+  <div class="toolbar">
+    <div class="search"><input type="search" id="q" placeholder="Search by company or crop" aria-label="Search by company or crop"></div>
+    <button class="primary" id="btn-add" type="button">+ Add contract farming</button>
+    <button id="btn-upload" type="button">Upload</button>
+    <button id="btn-xlsx" type="button">Export Excel</button>
+    <button id="btn-csv" type="button">Export CSV</button>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="Filter by crop"></div>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <section class="mapbox" id="mapbox" hidden aria-labelledby="map-title">
+    <div class="maphead">
+      <div><h2 id="map-title">Cambodia map</h2><p id="map-sub">Hectares of contract farming by province. Click a province to filter the list.</p></div>
+    </div>
+    <div>
+      <svg class="kh-map" id="kh-map" role="group" aria-label="Map of Cambodia provinces"></svg>
+      <div class="legend"><span id="lg-lo">0</span><i></i><span id="lg-hi">0</span> ha <em>No records</em></div>
+    </div>
+    <div class="mapside">
+      <div class="pick" id="map-pick"></div>
+      <ul class="rank" id="map-rank"></ul>
+      <p class="unplaced" id="map-unplaced"></p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel" hidden aria-labelledby="panel-title">
+    <h2 id="panel-title">Add contract farming</h2>
+    <div class="field">
+      <label for="f-name">Contract farming name</label>
+      <input type="text" id="f-name" autocomplete="off" placeholder="e.g. Green Dairy Co.Ltd">
+    </div>
+    <div class="field">
+      <label for="f-prov">Province</label>
+      <select id="f-prov"><option value="">Not set</option></select>
+    </div>
+    <div>
+      <div class="rowhead" aria-hidden="true"><span>Crop</span><span>Size</span><span>Unit</span><span>Timing</span><span></span></div>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div><button type="button" id="btn-row">+ Add crop row</button></div>
+    <p class="err" id="f-err" role="alert"></p>
+    <div class="formfoot">
+      <div class="live">Total hectares<b id="f-total">0</b></div>
+      <div class="actions">
+        <button type="button" id="btn-cancel">Cancel</button>
+        <button type="button" class="primary" id="btn-save">Save contract farming</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="import-panel" hidden aria-labelledby="import-title">
+    <h2 id="import-title">Upload contract farming</h2>
+    <p class="hint">Choose an Excel (.xlsx) or CSV file with the columns <b>Contract Farming</b>, <b>Crop</b>, <b>Size</b>, <b>Unit</b> and <b>Timing</b>, plus an optional <b>Province</b>. Rows are grouped into one record per company. A file exported from this page uploads as is.</p>
+    <div class="field">
+      <label for="u-file">File</label>
+      <input type="file" id="u-file" accept=".xlsx,.xls,.csv">
+    </div>
+    <div id="u-preview"></div>
+    <label class="check" id="u-skip-wrap" hidden><input type="checkbox" id="u-skip" checked> Skip records that already exist</label>
+    <p class="err" id="u-err" role="alert"></p>
+    <div class="formfoot">
+      <div class="live" id="u-progress"></div>
+      <div class="actions">
+        <button type="button" id="u-cancel">Cancel</button>
+        <button type="button" class="primary" id="u-go" hidden>Import</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="list"></div>
+
+  <footer class="note">
+    <p id="foot-note"></p>
+    <button type="button" id="btn-reset" class="link">Reset to the original list</button>
+    <span id="reset-confirm" hidden>Replace all records with the original 27? <button type="button" id="reset-yes">Yes, reset</button> <button type="button" id="reset-no">Keep my records</button></span>
+  </footer>
+</div>
+
+<datalist id="dl-crops"></datalist>
+<datalist id="dl-timing"><option value="By Season"></option><option value="By Month"></option><option value="By Day"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option></datalist>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+/* Cambodia province map: 25 provinces as SVG paths. Boundaries: geoBoundaries gbOpen KHM ADM1 (CC BY 4.0), simplified. */
+window.CAMBODIA_MAP = {"width":760,"height":703,"provinces":[{"id":"KH-1","name":"Banteay Meanchey","d":"M107.6,73.0L107.6,74.8L106.2,76.1L105.0,75.7L103.0,78.1L97.9,78.4L96.4,79.3L97.0,80.6L94.5,80.9L94.8,82.1L93.3,83.4L94.8,87.5L92.6,89.8L92.4,93.6L89.2,96.8L88.8,101.3L90.7,106.3L88.3,107.7L84.5,108.1L77.3,113.7L75.6,116.9L72.8,118.4L70.4,129.3L64.4,138.3L65.7,139.5L65.7,141.5L61.4,141.9L59.6,144.2L45.9,150.7L42.9,153.0L40.3,156.7L39.9,157.6L43.1,159.8L43.8,161.7L45.3,161.7L50.6,164.7L44.4,165.1L42.0,169.0L37.0,171.1L30.5,169.9L29.3,171.0L24.7,171.7L22.2,170.1L18.8,170.8L14.3,169.2L13.5,171.0L10.9,171.8L10.0,174.5L14.1,179.3L13.4,183.7L59.3,183.2L59.5,197.4L67.5,192.8L82.0,197.1L83.6,196.3L92.3,199.6L100.9,200.2L101.5,197.5L103.4,198.1L107.3,195.1L111.4,195.7L116.0,194.8L119.0,193.0L123.8,192.9L124.8,194.2L126.3,192.9L134.0,196.4L152.3,197.2L158.3,200.6L160.9,199.8L160.7,196.4L158.2,192.8L158.1,191.1L159.4,187.0L161.0,185.6L158.9,183.7L159.6,183.4L159.3,180.5L160.2,181.2L160.1,180.3L160.9,180.2L159.8,178.1L161.0,178.3L160.7,176.2L161.5,176.0L161.2,173.2L160.4,173.0L161.2,171.6L160.2,171.8L159.4,170.4L160.9,170.1L161.5,168.9L160.3,169.3L160.9,168.3L159.5,167.6L161.2,166.3L159.8,165.2L160.2,164.2L158.4,164.8L158.8,163.9L157.5,162.9L158.6,162.5L158.7,161.2L160.3,161.1L158.5,159.6L159.9,156.9L164.6,153.0L162.0,150.3L161.9,148.4L163.0,148.2L162.0,147.2L163.3,146.5L161.6,146.5L162.4,145.8L161.8,145.4L163.5,144.0L162.2,143.8L162.4,142.1L160.4,140.7L162.2,141.1L161.8,140.3L162.5,140.5L162.1,138.9L162.9,138.5L163.0,137.9L162.5,138.5L162.0,137.7L163.8,137.2L163.1,136.2L164.9,134.9L163.3,134.9L163.6,133.9L162.6,133.9L162.0,132.5L162.6,131.2L161.6,131.1L163.4,127.8L162.5,126.4L164.0,126.0L163.8,124.3L165.0,123.1L163.9,121.6L164.7,121.5L164.5,120.7L157.1,118.0L149.0,104.9L140.1,115.2L133.7,115.9L131.6,117.6L126.9,109.2L130.2,105.3L130.5,103.2L129.1,101.2L131.0,99.2L132.6,93.0L129.0,93.7L126.1,92.7L120.6,93.1L118.5,92.2L114.6,88.6Z","cx":114.2,"cy":136.9},{"id":"KH-2","name":"Battambang","d":"M225.4,239.0L201.7,213.2L198.6,210.9L196.3,212.5L193.6,209.8L190.5,209.1L186.2,209.9L184.2,207.1L181.4,207.2L180.6,204.5L176.9,203.1L176.4,201.8L173.8,201.4L172.2,202.6L169.8,201.2L168.0,202.3L161.5,199.0L158.3,200.6L152.3,197.2L134.0,196.4L126.3,192.9L124.8,194.2L123.8,192.9L119.0,193.0L116.0,194.8L111.4,195.7L107.3,195.1L103.4,198.1L101.5,197.5L100.9,200.2L92.3,199.6L83.6,196.3L82.0,197.1L67.5,192.8L59.5,197.4L59.3,183.2L13.2,183.9L13.7,194.4L11.6,202.2L13.6,206.9L12.2,212.1L14.6,214.2L15.1,217.9L18.3,223.3L19.1,229.4L21.7,232.2L21.6,234.2L23.8,237.2L24.0,238.8L27.6,240.1L32.4,249.9L34.0,251.0L37.4,251.5L31.3,254.6L42.0,254.6L45.3,248.5L44.4,247.3L45.0,244.8L43.4,242.9L44.2,241.2L46.2,240.2L45.2,239.6L47.2,239.4L46.8,238.3L47.9,237.3L48.4,238.0L52.2,236.6L52.1,235.4L56.4,235.3L58.4,235.9L59.4,237.4L60.6,237.3L68.4,248.0L68.6,287.7L56.5,296.2L35.7,299.9L38.8,301.6L42.6,300.8L44.3,301.3L49.6,306.8L53.5,307.5L53.4,311.1L55.9,311.5L56.7,314.3L59.1,316.5L58.1,317.8L60.1,318.6L60.5,320.4L61.8,320.4L63.4,322.3L65.2,321.5L64.0,325.3L65.4,324.7L66.8,325.9L66.3,328.2L67.7,329.5L68.2,328.8L70.3,329.5L71.4,332.6L72.5,332.6L73.1,337.6L76.6,341.8L80.3,335.9L85.4,338.0L89.6,332.9L90.8,333.7L92.3,332.7L95.0,333.3L96.3,331.8L98.9,330.8L100.6,327.2L102.7,325.4L104.3,326.8L106.1,330.9L112.7,332.3L113.2,329.1L117.5,328.6L122.3,324.9L125.5,326.0L128.7,322.6L132.0,321.8L134.9,319.5L137.9,320.5L143.0,316.2L145.4,316.8L146.1,314.5L147.0,315.2L149.1,314.8L148.5,313.6L153.5,314.7L153.7,316.0L155.3,316.1L156.7,315.0L159.5,315.1L167.2,318.3L174.7,322.8L181.8,320.3L188.5,319.6L190.1,314.6L193.0,312.2L191.5,309.4L192.7,308.0L191.8,306.9L192.0,304.9L194.0,303.0L193.2,299.7L192.3,299.9L189.6,297.9L192.1,294.4L190.2,291.7L189.7,285.2L193.4,278.3L191.4,277.1L191.6,274.0L193.0,272.4L196.6,271.3L199.6,271.5L200.4,270.4L201.0,264.0L202.6,262.3L205.5,261.5L205.2,259.3L203.6,258.0L203.5,255.6L205.3,253.9L206.7,250.7L212.1,249.7Z","cx":135.5,"cy":262.7},{"id":"KH-3","name":"Kampong Cham","d":"M364.8,360.6L365.6,362.4L367.1,362.9L366.5,365.2L368.4,365.1L368.7,366.1L368.9,372.3L366.8,375.6L364.4,384.5L366.1,384.6L367.2,386.3L367.7,388.9L367.0,390.4L368.0,392.4L367.0,393.4L366.7,396.7L365.6,396.9L365.5,396.2L363.2,397.3L361.1,401.9L359.3,402.7L357.5,409.5L357.7,411.2L359.9,413.6L359.1,419.7L362.0,419.8L362.4,418.8L364.9,420.6L367.5,420.3L369.3,422.3L371.3,422.1L374.3,418.7L376.4,412.8L377.5,415.3L381.5,412.1L383.2,415.6L387.9,416.3L391.8,421.1L392.0,422.3L389.6,424.6L389.6,430.4L395.0,430.6L396.9,432.9L399.6,431.8L405.1,432.7L405.6,431.1L404.6,429.0L408.2,428.0L409.8,425.9L418.1,421.5L420.0,417.6L421.8,416.5L422.6,416.9L422.5,415.1L428.5,413.3L430.5,415.7L433.6,415.4L437.4,418.1L439.3,417.1L441.2,419.7L443.0,419.1L444.1,416.7L445.2,417.9L446.2,410.8L447.8,408.9L446.3,407.2L448.3,402.5L449.3,391.4L450.5,389.4L451.4,391.4L453.1,390.3L457.7,390.1L459.2,387.6L456.8,380.1L458.1,369.9L457.9,361.5L460.2,355.7L464.1,352.4L468.1,351.9L483.5,355.3L486.8,353.9L486.4,351.9L490.4,349.8L491.2,346.9L490.1,337.5L485.4,323.4L482.9,323.2L476.7,324.8L459.2,324.4L456.7,327.1L455.9,329.7L452.3,330.5L450.9,330.2L451.3,329.6L450.4,328.6L448.9,329.2L449.4,327.9L448.4,327.2L447.8,328.0L446.6,326.3L445.9,326.8L446.1,325.9L444.1,324.1L442.9,325.1L441.0,324.9L440.4,326.0L438.5,325.2L439.0,327.9L437.2,330.0L437.6,331.3L435.0,335.8L435.6,336.5L433.7,342.5L432.5,343.4L428.9,343.7L428.9,342.0L426.9,340.1L421.5,340.0L419.6,337.7L415.9,338.5L413.5,337.4L410.9,338.8L406.2,337.6L405.3,340.2L401.4,341.9L400.9,342.7L403.7,346.8L406.4,347.6L405.7,349.7L406.7,354.1L410.0,357.0L409.2,360.5L411.0,366.2L409.6,367.9L408.5,366.7L406.9,367.0L405.7,364.8L403.0,363.4L401.4,363.4L398.6,365.8L396.7,365.3L396.6,363.1L391.2,362.5L384.2,363.5L378.7,356.9L377.4,357.0L377.6,358.1L371.3,357.3L369.3,358.2L368.9,359.8Z","cx":411.6,"cy":378.8},{"id":"KH-4","name":"Kampong Chhnang","d":"M296.4,312.3L297.3,323.8L296.1,329.6L297.8,334.8L295.5,335.3L292.2,337.9L290.3,344.1L286.8,348.3L282.5,348.7L279.7,352.1L274.0,353.2L272.3,354.4L268.1,360.4L266.9,369.5L268.8,371.5L268.7,379.7L270.4,381.2L271.5,387.4L273.7,392.8L278.1,394.0L279.0,395.5L279.7,398.1L278.6,402.2L280.4,405.4L280.2,407.4L286.5,412.2L288.4,415.8L288.1,419.6L289.9,422.2L295.5,428.1L298.9,428.0L301.4,429.1L307.9,429.9L311.1,432.8L317.4,432.5L318.0,431.7L320.2,431.7L326.0,424.8L328.1,424.5L329.8,422.7L334.0,421.9L336.9,422.9L339.2,421.4L341.4,422.2L344.2,421.2L344.3,420.0L348.7,419.6L352.3,417.9L350.5,416.0L350.8,414.0L349.7,411.9L350.8,411.0L351.9,412.1L352.8,410.8L356.2,410.0L357.7,411.2L359.3,402.7L361.1,401.9L363.2,397.3L365.5,396.2L365.6,396.9L366.7,396.7L367.3,395.7L367.0,393.4L368.0,392.4L367.0,390.4L367.7,388.9L367.2,386.3L366.1,384.6L364.4,384.5L366.8,375.6L368.9,372.3L368.7,366.1L368.4,365.1L366.5,365.2L367.1,362.9L365.0,361.6L361.9,354.1L363.4,348.4L367.8,345.8L367.5,344.0L368.8,342.0L367.4,337.7L366.3,340.4L363.3,341.8L364.1,336.1L363.4,333.4L361.4,333.6L360.7,331.7L359.8,331.6L360.7,330.6L359.7,330.5L358.7,328.1L360.5,327.1L356.9,325.3L358.2,323.4L358.7,320.3L357.5,318.9L346.8,316.1L340.0,311.9L330.6,308.0L325.8,308.8L318.8,311.6L315.2,314.3L310.1,315.5Z","cx":318.6,"cy":370.5},{"id":"KH-5","name":"Kampong Speu","d":"M248.7,475.6L250.3,480.5L249.9,482.8L251.5,485.1L251.3,487.5L249.5,487.7L248.5,490.9L250.1,499.2L246.8,504.6L245.8,508.5L248.6,508.3L249.0,511.0L248.0,512.1L249.0,513.0L254.6,513.5L265.0,516.7L268.9,522.5L273.0,524.5L285.8,523.3L290.7,517.9L294.4,519.0L297.2,518.4L298.5,516.7L302.8,519.7L305.0,519.1L307.2,520.3L310.8,520.4L314.9,519.2L318.2,522.7L331.6,526.8L332.8,525.7L338.6,525.1L338.6,514.2L342.3,491.7L353.7,477.9L352.8,477.2L352.8,478.3L352.0,478.5L352.3,477.5L351.0,477.7L351.4,476.7L351.0,476.3L350.2,477.7L348.1,476.2L347.7,477.2L345.8,476.8L343.6,475.1L341.1,476.6L339.3,475.5L337.6,477.6L334.7,475.6L338.1,457.5L337.8,452.6L339.2,445.7L344.8,433.0L347.9,423.5L347.9,420.1L345.4,419.6L343.5,421.6L341.4,422.2L339.2,421.4L336.9,422.9L334.0,421.9L329.8,422.7L328.1,424.5L326.0,424.8L320.2,431.7L318.0,431.7L317.4,432.5L311.1,432.8L307.9,429.9L301.4,429.1L298.9,428.0L295.5,428.1L288.1,419.6L288.4,415.8L286.5,412.2L280.2,407.4L280.4,405.4L278.6,402.2L279.7,398.1L279.0,395.5L278.1,394.0L273.7,392.8L270.8,383.9L268.3,387.3L268.2,389.5L263.8,387.6L263.0,388.7L259.0,388.1L257.5,389.4L256.0,389.4L256.5,391.7L255.2,397.5L253.7,397.1L253.2,399.3L251.0,399.4L249.9,401.1L251.4,406.0L248.8,406.1L245.5,409.1L241.9,408.9L239.3,404.1L234.5,403.1L233.8,404.1L231.4,404.7L231.9,409.5L227.8,411.3L225.1,414.7L225.4,416.5L218.9,418.4L212.7,416.4L212.7,422.1L214.0,423.0L213.9,424.7L211.3,427.2L212.6,430.5L211.5,432.3L211.8,436.6L215.2,440.9L214.2,448.8L217.5,449.4L220.4,452.8L223.8,455.1L223.4,456.0L230.5,458.8L231.2,461.1L232.7,461.3L234.2,464.1L243.2,462.2L246.4,466.2L250.3,467.1L251.9,472.3Z","cx":280.8,"cy":455.4},{"id":"KH-6","name":"Kampong Thom","d":"M457.8,187.5L456.0,189.8L449.8,191.5L432.9,199.8L421.7,212.6L409.4,219.1L403.4,227.8L379.1,243.9L376.1,243.5L373.4,240.9L367.0,231.8L367.2,229.4L365.6,227.8L365.2,220.4L369.1,211.4L367.6,207.7L351.4,208.6L349.4,206.9L346.8,206.9L344.3,208.3L342.0,208.1L339.8,210.1L333.2,213.0L321.9,215.9L319.7,222.2L309.8,226.6L308.8,229.7L308.0,245.0L307.1,244.6L306.1,246.6L306.2,248.9L307.3,249.7L306.8,251.6L305.5,251.7L304.4,253.9L302.0,253.8L299.1,257.9L296.2,259.7L293.2,266.0L286.0,268.1L285.4,269.3L282.1,269.6L282.2,270.8L280.5,270.9L280.5,272.3L275.3,278.3L275.0,280.6L273.8,280.4L267.2,284.4L271.8,291.9L296.4,312.3L310.1,315.5L315.2,314.3L318.8,311.6L325.8,308.8L330.6,308.0L340.0,311.9L346.8,316.1L357.5,318.9L358.7,320.3L358.2,323.4L356.9,325.3L360.5,327.1L358.7,328.1L359.7,330.5L360.7,330.6L359.8,331.6L360.7,331.7L361.4,333.6L363.4,333.4L364.1,336.1L363.3,341.8L366.3,340.4L367.4,337.7L368.8,342.0L367.5,344.0L367.8,345.8L363.4,348.4L362.2,351.4L361.9,354.1L364.8,360.6L368.9,359.8L369.3,358.2L371.3,357.3L377.6,358.1L377.4,357.0L378.7,356.9L384.2,363.5L391.2,362.5L396.6,363.1L396.7,365.3L398.6,365.8L401.4,363.4L403.0,363.4L405.7,364.8L406.9,367.0L408.5,366.7L409.6,367.9L411.0,366.2L409.2,360.5L410.0,357.0L406.7,354.1L405.7,349.7L406.4,347.6L403.7,346.8L400.9,342.7L402.8,340.9L405.3,340.2L406.2,337.6L409.2,338.8L413.5,337.4L415.9,338.5L419.6,337.7L421.5,340.0L426.9,340.1L428.9,342.0L428.9,343.7L431.1,343.9L433.7,342.5L435.6,336.5L435.0,335.8L437.1,332.8L437.9,328.7L439.0,327.9L438.5,325.2L440.4,326.0L441.0,324.9L442.9,325.1L444.4,324.2L446.1,325.9L445.9,326.8L446.6,326.3L447.8,328.0L448.4,327.2L449.4,327.9L448.9,329.2L450.4,328.6L451.3,329.6L450.9,330.2L452.3,330.5L455.9,329.7L456.7,327.1L459.2,324.4L476.7,324.8L482.9,323.2L485.4,323.4L483.0,309.6L483.7,303.5L482.3,295.8L479.3,291.6L480.1,287.9L478.6,284.2L477.2,283.3L478.4,278.9L476.5,275.9L478.2,274.1L479.2,271.1L477.5,266.7L475.1,265.6L474.3,263.3L476.4,261.3L477.4,258.4L472.5,254.3L473.5,250.9L470.9,243.4L473.2,235.8L471.5,233.2L467.2,230.0L464.9,221.8L464.8,216.0L462.2,213.2L459.4,212.1L459.0,199.1L459.8,193.3L459.0,189.1Z","cx":376.8,"cy":277.6},{"id":"KH-7","name":"Kampot","d":"M301.1,617.3L302.5,617.4L304.3,620.5L309.9,619.4L312.6,623.1L315.4,618.0L320.0,615.7L321.1,610.6L324.4,608.9L325.3,605.3L333.3,605.3L333.5,603.8L343.3,604.7L342.4,602.5L342.5,598.2L341.7,597.3L342.1,592.7L337.1,592.1L336.6,581.4L341.1,575.2L341.3,571.5L344.5,569.4L341.6,565.6L341.7,561.0L340.4,557.8L337.1,552.5L334.8,551.3L329.3,551.9L324.6,554.3L317.8,554.1L315.9,553.1L318.5,548.0L318.6,543.1L316.0,534.5L312.7,529.6L311.0,529.4L311.1,527.8L308.4,529.8L307.3,528.9L306.5,529.7L306.5,528.0L303.3,526.3L300.3,526.9L300.3,518.3L298.5,516.7L297.2,518.4L294.4,519.0L290.7,517.9L285.8,523.3L273.0,524.5L268.9,522.5L265.0,516.7L254.6,513.5L250.3,513.5L252.8,516.8L252.6,522.5L253.7,527.5L251.2,529.3L253.4,531.9L253.2,533.9L249.3,536.0L246.0,536.6L245.3,535.1L242.3,535.1L239.1,538.9L231.1,544.5L231.6,545.7L233.7,546.7L233.6,552.0L232.4,552.7L231.4,555.6L233.4,557.6L232.1,559.2L235.3,563.5L233.6,566.2L233.7,569.5L232.0,571.1L232.3,573.8L235.3,579.1L236.9,579.8L238.4,585.1L236.3,591.8L234.5,593.0L233.3,592.1L233.5,593.0L231.8,594.2L234.5,597.0L239.7,597.6L245.0,600.6L252.3,602.7L257.2,602.8L262.7,600.3L266.2,601.8L268.1,603.8L270.5,601.2L273.2,601.2L272.8,599.4L275.6,600.0L277.0,599.3L280.1,602.4L281.5,596.5L283.8,598.6L294.5,598.4L295.1,599.6L295.9,598.8L296.8,599.8L296.7,603.4L298.5,605.8L300.6,606.7L301.0,609.8L301.9,610.4L300.4,611.3L300.0,610.3L299.1,610.4L298.6,611.4L299.4,612.4L300.0,611.9L298.9,613.8L299.6,614.2L301.1,613.2L300.9,614.3L302.4,615.6Z","cx":288.8,"cy":568.2},{"id":"KH-8","name":"Kandal","d":"M387.9,552.8L389.3,552.0L389.0,550.5L390.5,550.0L390.1,548.2L392.3,546.9L393.7,547.2L394.3,544.2L398.6,543.4L399.1,546.0L397.2,549.4L404.4,548.9L408.9,550.6L408.2,543.4L409.9,532.0L409.6,526.2L415.9,518.2L421.7,502.4L420.7,492.0L418.1,482.2L424.2,477.3L421.7,472.4L420.5,473.7L419.3,472.5L418.4,473.5L415.8,471.8L414.3,470.1L414.5,468.4L412.5,468.2L412.4,465.7L410.6,463.1L407.5,463.5L404.9,461.7L402.9,462.5L400.7,461.2L401.6,459.3L400.1,458.8L398.7,456.2L399.3,455.4L398.5,450.2L397.2,448.9L398.4,447.5L398.2,446.2L401.2,444.9L399.7,442.4L400.4,439.0L404.5,436.7L404.2,434.1L405.1,432.7L399.6,431.8L396.9,432.9L395.0,430.6L389.6,430.4L389.6,424.6L392.0,421.8L387.9,416.3L383.2,415.6L381.5,412.1L377.5,415.3L376.4,412.8L374.3,418.7L370.1,422.5L367.5,420.3L364.9,420.6L362.4,418.8L362.0,419.8L359.4,420.1L359.9,413.6L356.7,410.2L352.8,410.8L351.9,412.1L350.8,411.0L349.7,411.9L350.8,414.0L350.5,416.0L352.3,417.9L348.7,419.6L346.1,419.4L347.9,420.1L347.9,423.5L339.2,445.7L337.8,452.6L338.1,457.5L334.7,475.6L337.6,477.6L339.3,475.5L341.1,476.6L343.6,475.1L345.8,476.8L347.7,477.2L348.1,476.2L350.2,477.7L351.0,476.3L351.0,477.7L352.3,477.5L352.0,478.5L352.8,478.3L352.8,477.2L353.7,477.3L352.2,480.3L345.3,487.7L348.6,489.8L354.8,487.5L362.1,489.1L364.7,487.6L370.0,488.8L372.2,491.2L374.2,491.1L374.2,495.3L372.5,499.3L373.4,502.1L380.0,506.3L380.6,508.8L379.8,511.8L380.8,513.1L385.2,513.2L384.4,515.0L386.4,514.9L385.4,515.6L385.2,523.6L384.2,524.3L382.9,529.8L382.1,529.9L381.6,532.8L382.4,533.9L381.4,537.0L382.1,538.3L387.0,539.3L387.0,543.5L388.6,548.4L387.2,551.2Z","cx":385.0,"cy":481.7},{"id":"KH-23","name":"Kep","d":"M280.1,602.4L283.0,607.6L283.4,612.6L285.6,613.0L291.9,610.0L297.3,616.3L301.1,617.3L302.4,615.6L300.9,614.3L301.1,613.2L299.6,614.2L298.9,613.8L300.0,611.9L299.4,612.4L298.6,611.4L299.1,610.4L300.0,610.3L300.4,611.3L301.9,610.4L301.0,609.8L300.6,606.7L298.5,605.8L296.7,603.4L296.8,599.8L295.9,598.8L295.1,599.6L294.5,598.4L283.8,598.6L281.5,596.5Z","cx":291.7,"cy":607.2},{"id":"KH-9","name":"Koh Kong","d":"M130.6,563.6L128.7,561.3L126.3,562.2L127.8,564.2ZM97.8,453.7L96.1,452.9L96.7,453.8L95.4,454.2L94.7,452.9L94.3,453.7L94.1,452.0L93.4,452.8L96.8,457.2ZM102.8,501.3L105.4,503.2L106.5,502.7L109.3,494.2L108.4,492.1L108.9,490.1L107.0,488.3L107.9,484.1L105.9,478.8L103.7,478.1L101.3,479.8L100.6,477.6L99.0,481.5L100.5,484.8L99.6,487.1L101.8,492.5L100.4,494.3L101.2,498.1L100.4,498.5L102.1,499.0L101.5,501.5ZM72.3,391.8L72.5,396.6L75.1,402.1L77.3,404.4L77.1,406.0L78.3,408.2L77.9,410.2L79.7,415.5L81.6,417.2L82.3,419.7L83.9,420.3L84.6,422.7L87.2,423.6L86.6,424.9L88.1,425.5L89.8,428.2L90.7,431.3L91.1,444.2L90.0,445.7L90.9,445.6L91.5,448.2L92.3,447.5L93.2,448.4L94.4,452.3L94.3,450.1L95.9,449.8L97.1,451.5L96.5,452.5L99.7,453.5L99.3,455.3L100.4,455.1L98.7,456.2L101.2,458.0L99.9,458.4L98.3,456.4L96.2,459.2L99.0,463.0L100.7,463.7L101.3,466.8L105.1,472.6L105.1,475.9L104.0,475.4L103.8,475.9L105.6,477.7L109.6,475.4L111.9,477.9L113.6,478.6L113.9,477.5L115.8,480.7L115.0,481.3L116.4,487.7L117.8,489.0L121.8,487.9L123.6,492.2L121.9,493.4L120.0,492.5L119.7,493.9L118.1,495.1L116.0,495.1L116.3,497.1L113.0,497.1L113.6,500.0L112.0,501.2L112.9,503.7L109.7,506.1L110.6,507.2L113.5,506.0L114.4,506.7L118.7,516.7L119.5,523.8L117.8,526.7L116.4,525.9L115.4,527.1L116.4,527.2L118.0,537.6L118.0,542.7L116.1,546.9L116.9,550.1L119.2,551.0L121.3,553.3L121.4,555.4L119.6,555.5L120.2,556.4L123.0,557.8L123.7,556.2L125.0,556.1L128.6,558.5L128.6,556.6L134.8,554.8L136.2,552.7L135.2,552.3L135.5,551.4L139.5,549.3L145.5,550.4L149.4,552.2L151.8,554.7L152.4,557.6L155.2,555.1L157.4,555.9L160.5,553.5L162.5,553.5L162.2,548.1L160.7,543.8L165.6,531.5L166.1,527.5L168.9,524.2L168.4,522.8L164.8,523.7L169.1,519.3L169.2,518.0L174.5,514.1L180.6,514.1L185.9,524.6L189.0,525.9L190.9,525.3L194.5,526.9L195.4,526.5L195.3,528.2L196.5,529.0L193.7,530.5L195.7,534.7L195.9,537.6L195.1,538.3L198.4,543.2L201.8,551.5L202.9,550.9L203.5,552.9L204.8,552.7L205.4,551.6L206.3,552.9L206.1,552.0L208.6,550.2L208.2,549.3L214.4,546.7L212.9,534.4L213.8,532.1L218.3,529.7L219.7,527.7L221.6,527.5L220.5,524.2L223.2,521.8L223.8,519.1L225.1,518.5L224.9,516.7L227.1,515.5L224.5,508.5L222.2,505.9L225.0,503.6L225.0,501.8L227.3,499.9L226.7,498.9L229.0,497.4L229.3,494.8L239.5,482.3L251.9,472.3L250.3,467.1L246.4,466.2L243.2,462.2L234.2,464.1L232.7,461.3L231.2,461.1L230.5,458.8L223.4,456.0L223.8,455.1L220.4,452.8L217.5,449.4L214.2,448.8L215.2,440.9L211.3,434.7L212.6,430.5L211.3,427.2L213.9,424.7L214.0,423.0L212.7,422.1L212.7,416.4L218.9,418.4L223.0,417.3L220.9,415.7L219.9,413.1L216.2,407.9L215.1,407.7L214.5,405.8L213.4,404.7L210.9,404.3L209.0,405.5L206.7,403.5L204.0,405.2L202.9,405.0L200.2,403.3L201.0,402.5L200.5,400.1L197.4,399.8L192.1,396.9L190.9,395.7L192.0,394.6L191.7,392.9L187.6,391.4L184.7,387.3L178.1,382.7L178.3,381.3L174.0,379.8L171.7,380.7L169.4,378.3L163.7,382.5L159.1,379.3L157.9,379.4L156.4,382.1L157.2,384.6L154.0,386.1L154.0,390.4L149.3,392.2L147.8,393.6L146.7,396.9L143.7,397.8L140.6,396.5L138.5,398.7L135.3,398.4L134.4,401.1L130.9,400.1L125.5,403.0L119.2,402.5L99.3,394.6L74.8,393.0Z","cx":176.5,"cy":468.1},{"id":"KH-10","name":"Kratie","d":"M465.0,218.9L464.9,221.8L467.2,230.0L471.5,233.2L473.2,235.8L470.9,243.4L473.5,250.9L472.5,254.3L477.4,258.4L476.4,261.3L474.3,263.3L475.1,265.6L477.5,266.7L479.2,271.1L478.2,274.1L476.5,275.9L478.4,278.9L477.2,283.3L478.6,284.2L480.1,287.9L479.3,291.6L482.3,295.8L483.7,303.5L483.0,309.6L484.6,316.4L485.3,324.4L490.1,337.5L490.9,342.4L490.4,349.8L486.9,351.3L486.8,353.9L483.5,355.3L484.0,356.3L487.0,357.9L498.7,358.0L498.7,360.4L500.8,365.7L502.0,365.9L503.6,363.0L504.4,364.1L505.4,363.5L506.0,364.6L507.6,364.8L509.9,364.3L509.8,363.3L510.6,364.3L512.8,363.1L515.1,366.7L516.1,366.1L518.4,366.9L519.8,365.5L520.4,366.5L521.5,366.0L521.7,367.6L520.3,367.6L521.7,369.3L521.9,368.4L524.0,369.0L523.4,369.6L525.1,371.8L524.8,373.9L526.6,374.0L528.8,372.4L528.4,374.2L529.2,374.1L529.5,375.4L530.9,376.2L530.1,377.5L530.7,379.0L528.2,381.1L529.5,382.0L528.6,383.2L529.8,382.5L532.1,383.6L533.0,383.1L532.8,384.6L534.0,385.0L535.7,384.0L537.4,384.2L537.3,385.2L538.1,384.1L539.2,386.9L540.9,386.9L541.0,388.4L541.4,387.4L542.0,388.0L543.0,387.1L544.4,389.1L546.7,389.9L547.8,393.8L546.4,395.4L546.8,399.0L545.7,399.8L547.1,399.9L547.5,402.1L550.3,399.3L550.4,400.0L553.3,399.9L553.6,401.1L555.4,399.6L558.2,401.6L566.1,399.9L572.0,402.1L573.3,401.3L573.8,401.9L576.4,400.7L578.4,398.1L582.9,398.9L584.1,396.8L586.0,396.5L588.1,398.7L591.2,399.3L595.1,397.6L597.5,398.4L596.7,399.4L610.1,398.5L611.3,400.5L612.4,398.5L612.5,399.6L614.0,400.1L614.5,399.3L613.3,397.7L614.1,396.4L616.2,398.2L617.2,398.0L618.0,399.9L622.9,398.8L623.3,399.4L623.2,398.3L626.7,394.7L626.8,391.8L628.6,390.8L631.7,384.5L634.2,382.9L633.0,378.5L634.1,375.7L633.3,373.3L634.6,367.6L629.8,361.5L629.3,359.5L625.9,356.4L621.2,353.9L607.4,349.8L601.6,336.6L597.3,335.0L594.5,332.2L592.0,332.2L574.4,321.4L572.7,319.4L573.3,315.3L578.3,303.0L578.8,298.2L582.2,292.2L592.8,283.3L598.3,282.3L605.4,275.9L607.7,272.3L608.2,266.1L606.3,262.1L599.3,257.0L587.3,250.0L584.3,250.3L580.7,248.8L579.0,245.5L575.6,243.9L570.1,236.7L569.8,232.5L571.3,227.3L578.3,226.6L580.6,227.7L582.8,227.1L581.8,224.0L579.6,221.4L574.3,218.4L571.0,210.8L572.4,203.0L571.4,194.5L565.2,193.5L563.9,194.8L559.6,193.8L556.2,196.3L555.8,199.1L553.2,200.2L541.1,198.9L534.5,201.1L534.3,203.9L526.0,214.6L525.8,219.5L523.2,221.1L517.8,219.0L517.6,223.8L514.6,229.0L514.9,230.3L512.4,231.9L509.3,232.1L504.8,235.3L501.9,235.4L494.8,233.0L486.4,225.6L479.8,222.3L474.7,222.3L467.6,219.0Z","cx":530.9,"cy":296.9},{"id":"KH-11","name":"Mondulkiri","d":"M571.4,194.5L572.4,203.0L571.0,210.8L574.3,218.4L579.6,221.4L581.8,224.0L582.8,227.1L580.6,227.7L578.3,226.6L571.3,227.3L569.8,232.5L570.1,236.7L575.6,243.9L579.0,245.5L580.7,248.8L584.3,250.3L587.3,250.0L599.3,257.0L606.3,262.1L608.2,266.1L607.7,272.3L605.4,275.9L598.3,282.3L592.8,283.3L582.2,292.2L578.8,298.2L578.3,303.0L573.3,315.3L572.7,319.4L574.4,321.4L592.0,332.2L594.5,332.2L597.3,335.0L601.6,336.6L607.4,349.8L621.2,353.9L629.0,359.1L634.6,367.6L633.3,373.3L634.1,375.7L633.0,378.5L634.2,382.9L637.6,383.0L639.1,384.6L640.7,384.3L642.1,385.4L645.5,384.3L650.6,386.0L660.9,382.7L661.3,381.3L662.5,381.0L662.0,380.2L663.5,380.2L662.6,379.3L664.0,379.3L662.7,378.4L665.2,377.8L665.5,376.7L666.2,377.6L669.2,375.6L670.5,371.9L673.3,371.6L672.0,369.5L672.5,368.1L675.2,369.0L677.8,363.5L678.3,363.9L681.6,362.0L681.3,360.1L682.6,359.1L683.5,355.4L687.8,354.4L688.9,352.7L690.5,352.2L694.5,352.6L698.9,349.9L699.8,348.4L701.6,348.8L705.5,347.2L706.6,348.9L710.7,347.1L714.7,351.2L716.6,354.1L716.4,356.1L720.6,360.5L721.2,359.6L722.9,359.7L724.4,353.6L727.0,352.2L727.7,350.5L738.3,344.7L738.4,341.7L739.7,340.6L738.2,337.7L738.3,335.4L741.6,329.9L741.3,327.6L742.8,326.4L743.3,324.0L740.9,320.2L744.7,315.0L743.2,311.8L744.0,307.2L741.8,303.0L742.0,299.4L743.6,297.7L740.5,293.6L741.6,290.1L740.5,288.0L740.9,282.1L739.5,279.6L739.7,277.9L737.8,275.5L735.9,274.7L735.3,272.8L733.7,272.2L733.7,270.5L732.0,269.3L731.0,266.5L732.5,263.8L731.2,262.7L731.3,260.8L730.0,259.2L730.5,256.0L732.7,255.3L731.7,253.9L731.9,252.0L730.9,251.5L731.0,248.9L746.6,208.5L744.0,208.2L743.6,209.6L741.2,211.3L736.7,208.9L734.5,209.6L733.2,208.5L731.9,209.5L727.3,203.9L725.9,206.3L724.7,205.9L723.9,207.1L718.6,209.2L718.9,210.9L717.4,210.6L716.9,211.7L713.9,212.3L709.5,206.7L703.1,207.6L699.9,200.4L696.3,199.3L695.1,200.5L695.1,203.6L688.9,207.7L685.4,207.9L684.2,205.4L682.5,204.5L680.8,204.7L679.5,206.7L677.1,207.7L674.9,207.4L673.2,205.9L673.3,207.1L672.0,207.5L672.8,208.7L672.0,208.9L674.9,212.8L674.4,214.7L675.1,215.5L674.3,215.6L675.4,217.2L673.9,218.9L674.0,222.5L669.0,227.1L667.5,227.2L666.6,225.3L663.0,224.9L659.5,226.4L657.1,225.5L653.1,227.0L649.1,226.2L644.4,226.9L631.0,223.4L626.7,219.3L607.5,205.6L606.5,206.2L602.7,204.1L600.4,201.6L596.9,202.1L594.3,201.2L591.0,197.4L580.9,192.1Z","cx":663.9,"cy":288.6},{"id":"KH-22","name":"Oddar Meanchey","d":"M308.2,59.3L307.4,59.1L307.4,57.2L304.0,57.6L300.9,55.5L299.4,56.4L298.6,55.2L296.8,55.6L295.5,53.9L292.5,55.9L289.0,55.7L281.4,50.3L278.1,52.7L277.2,55.0L273.5,56.2L272.1,55.9L270.6,53.8L269.0,53.7L266.8,54.9L266.9,57.4L263.2,58.0L262.1,57.6L262.0,55.3L258.0,54.6L256.0,58.2L253.7,59.3L246.9,60.5L245.0,59.7L244.1,57.8L242.3,59.3L240.0,58.0L235.9,58.6L234.8,61.5L229.0,60.5L229.0,59.4L226.4,60.4L223.4,57.6L223.7,56.5L221.6,55.7L219.7,56.0L218.7,58.3L215.3,57.7L215.3,55.9L211.4,57.1L209.2,54.7L208.1,55.5L205.4,53.6L202.2,54.4L201.0,52.7L202.1,47.0L199.4,45.7L195.0,45.8L192.8,47.9L194.9,48.5L194.6,49.6L192.9,49.4L190.0,50.9L188.4,47.9L186.7,48.2L183.9,46.7L173.0,49.7L172.6,53.0L170.6,53.3L168.5,56.6L166.2,56.1L164.1,52.8L160.7,55.6L158.9,55.9L159.3,57.6L156.2,58.3L152.4,58.3L150.6,57.2L149.7,58.5L147.3,57.7L140.4,58.7L133.7,62.5L126.6,60.9L124.6,63.8L123.0,62.1L121.1,63.0L121.4,64.9L120.5,65.4L114.8,66.3L113.4,67.9L111.1,68.0L111.1,69.5L107.6,73.0L114.6,88.6L118.5,92.2L120.6,93.1L126.1,92.7L129.0,93.7L132.6,93.0L131.0,99.2L129.1,101.2L130.5,103.2L130.2,105.3L126.9,109.2L131.6,117.6L133.7,115.9L140.1,115.2L149.0,104.9L157.1,118.0L164.5,120.7L164.7,121.5L163.9,121.6L165.0,123.1L163.8,125.5L164.5,126.3L167.2,124.2L169.5,124.2L170.0,122.7L171.4,123.6L171.5,122.9L173.9,122.9L174.4,123.7L175.3,122.9L175.8,123.7L177.2,123.5L177.5,122.5L178.3,123.8L179.8,122.2L180.9,123.1L180.9,121.8L182.5,122.4L182.5,120.6L183.5,120.9L185.0,118.8L186.0,119.4L187.7,116.4L189.9,115.3L189.7,114.1L191.1,114.4L190.6,113.8L191.9,112.8L193.4,114.1L194.2,112.8L197.1,114.4L199.6,113.7L258.6,113.4L258.4,115.5L265.0,114.8L267.3,115.7L269.7,118.1L272.9,119.0L279.5,114.7L281.0,115.6L283.6,114.4L291.5,115.4L293.2,113.8L297.5,114.1L299.9,115.6L300.9,118.0L301.9,117.5L301.5,115.1L302.7,112.7L301.3,109.3L303.9,99.3L314.0,88.0L308.9,84.7L304.7,79.4L304.9,78.5L306.9,78.2L307.7,75.0L306.4,71.5L306.5,68.0Z","cx":212.6,"cy":86.2},{"id":"KH-24","name":"Pailin","d":"M31.3,254.6L33.3,257.5L31.2,259.3L34.5,266.8L34.3,271.0L32.9,272.0L35.3,274.6L35.3,277.1L37.3,277.8L37.2,280.9L38.2,282.7L37.8,285.1L35.7,287.3L34.4,287.2L33.2,289.1L33.7,292.6L32.8,294.1L34.2,295.2L34.0,297.3L35.7,299.9L56.5,296.2L68.6,287.7L68.4,248.0L60.6,237.3L54.3,235.1L53.4,235.9L52.1,235.4L52.2,236.6L50.2,237.4L48.4,238.0L47.9,237.3L46.8,238.3L47.2,239.4L45.2,239.6L46.2,240.2L44.2,241.2L43.4,242.9L45.0,244.8L44.4,247.3L45.3,248.5L42.0,254.6Z","cx":51.4,"cy":267.3},{"id":"KH-12","name":"Phnom Penh","d":"M342.5,455.8L343.7,456.1L344.7,460.1L346.3,459.9L347.0,462.3L348.6,462.0L350.3,463.8L349.5,467.6L347.2,468.8L346.9,472.9L349.1,473.5L348.5,472.5L351.6,471.2L351.1,472.5L352.6,472.8L352.4,473.9L354.6,474.3L355.4,476.2L357.1,476.3L356.8,475.2L357.8,474.4L359.0,476.3L362.0,476.4L362.8,477.3L365.0,477.5L365.9,475.6L367.1,476.4L369.5,475.6L372.0,476.6L371.6,468.7L375.2,467.2L378.5,471.7L387.0,471.3L387.5,469.9L386.4,464.2L388.4,460.7L378.0,459.3L375.3,457.8L373.4,448.2L378.2,436.3L374.7,434.3L371.2,435.0L368.4,439.9L368.7,441.8L363.1,442.1L360.6,436.6L357.4,436.6L356.1,441.7L347.7,442.8L345.2,453.3L345.6,454.8L344.7,455.8Z","cx":358.8,"cy":455.8},{"id":"KH-18","name":"Preah Sihanouk","d":"M123.3,639.9L123.6,642.7L124.9,642.0L125.0,640.9L123.8,640.4L122.5,637.4L124.2,636.0L123.1,636.2L122.2,634.6L120.4,637.5L121.1,639.0ZM218.2,620.0L213.0,618.6L212.6,621.0L216.0,623.4L215.7,621.6ZM134.8,580.7L136.8,579.9L138.0,581.2L140.0,587.9L142.7,583.7L144.7,583.9L147.2,581.2L146.4,579.0L145.2,580.9L143.8,580.2L144.5,579.2L143.0,577.2L140.9,577.5L140.3,578.4L139.5,577.9L138.5,576.0L139.0,573.2L137.9,571.4L139.0,570.7L135.5,569.3L134.2,571.5L130.3,570.8L128.5,575.6L129.3,576.3L130.1,575.3L131.3,575.8L131.3,578.7L132.6,580.2ZM148.4,594.2L146.7,591.5L145.2,592.8L144.3,591.7L142.1,594.0L144.3,599.9L146.4,600.9L146.6,603.0L148.4,603.4L148.5,600.9L150.6,598.7L149.6,596.7L148.4,599.2L145.7,597.5L146.7,596.4L145.4,595.6L145.5,594.5ZM214.6,615.3L214.4,609.3L210.7,607.1L206.9,606.7L207.6,611.8L207.3,612.8L205.5,612.3L205.9,613.7L210.7,618.0ZM186.9,608.6L184.0,608.7L185.3,610.8L184.2,612.0L186.9,613.2L188.1,611.9L187.9,610.8ZM202.9,550.9L201.0,551.8L202.3,553.9L202.9,559.1L201.5,563.2L199.0,563.8L197.4,565.3L197.1,569.5L196.3,571.0L195.1,571.0L195.8,573.6L196.9,574.6L191.4,575.4L189.7,573.4L189.5,576.1L188.6,574.4L187.1,575.8L184.2,575.0L181.1,577.8L178.9,577.9L178.8,583.2L175.9,585.7L175.0,588.5L173.3,588.2L171.6,592.0L173.4,593.9L173.1,594.8L174.3,593.9L176.1,594.3L178.9,597.2L182.1,603.9L185.5,600.9L187.2,601.7L189.1,604.8L188.2,609.1L191.5,611.4L195.4,609.2L197.1,609.6L198.1,608.2L201.8,608.5L204.6,609.9L205.6,609.3L206.1,605.2L202.6,601.6L205.2,601.8L205.6,603.9L208.9,605.2L212.5,604.4L214.3,606.8L215.5,606.4L224.6,592.0L222.6,589.0L223.1,587.0L224.8,587.9L226.1,586.8L229.4,588.3L229.2,589.8L231.5,594.1L233.5,593.0L233.3,592.1L234.5,593.0L236.3,591.8L238.4,585.1L236.9,579.8L235.3,579.1L232.3,573.8L232.0,571.1L233.7,569.5L233.6,566.2L235.3,563.5L232.1,559.2L233.4,557.6L231.4,555.6L232.4,552.7L233.6,552.0L233.7,546.7L231.6,545.7L231.1,544.5L239.1,538.9L242.3,535.1L245.3,535.1L246.0,536.6L249.3,536.0L253.2,533.9L253.4,531.9L251.2,529.3L253.7,527.5L252.6,522.5L252.8,516.8L250.3,513.5L248.0,512.1L249.0,511.0L248.6,508.3L245.8,508.5L246.8,504.6L250.1,499.2L248.5,490.9L249.5,487.7L251.3,487.5L251.5,485.1L249.9,482.8L250.3,480.5L248.7,475.6L239.5,482.3L229.3,494.8L229.0,497.4L226.7,498.9L227.3,499.9L225.0,501.8L225.0,503.6L222.2,505.9L224.5,508.5L227.1,515.5L224.9,516.7L225.1,518.5L223.8,519.1L223.2,521.8L220.5,524.2L221.6,527.5L219.7,527.7L218.3,529.7L213.8,532.1L212.9,534.4L214.4,546.7L208.2,549.3L208.6,550.2L206.1,552.0L206.3,552.9L205.4,551.6L204.5,553.0L202.7,551.9Z","cx":223.0,"cy":543.7},{"id":"KH-13","name":"Preah Vihear","d":"M508.4,117.8L507.6,116.2L501.0,111.9L493.5,105.4L492.2,102.4L492.5,96.8L485.7,95.3L483.9,93.1L481.1,96.3L478.1,93.2L474.7,91.6L475.1,92.9L473.7,92.9L472.8,94.8L471.1,93.2L471.3,90.0L469.4,89.5L468.8,90.7L466.8,87.5L464.6,87.3L464.6,89.0L460.5,85.8L454.6,89.6L452.5,89.6L450.9,91.5L449.0,91.4L446.2,94.2L445.0,93.2L441.8,93.7L440.6,92.8L438.2,94.3L436.4,93.6L434.5,94.1L434.4,93.3L433.3,93.8L429.7,88.7L428.0,88.0L427.5,85.4L425.9,85.8L423.7,84.0L422.3,84.4L421.2,83.5L420.0,79.8L418.6,78.7L418.6,76.4L417.5,75.7L417.1,71.2L411.5,64.0L411.6,59.6L410.4,58.9L408.7,59.8L407.4,59.3L406.2,60.8L407.4,63.7L403.9,68.0L404.1,70.3L402.8,71.6L404.2,72.3L403.2,74.1L397.9,78.1L395.7,77.9L394.2,78.8L389.7,78.0L389.1,76.2L385.9,74.2L386.4,70.9L385.5,71.0L383.1,65.4L380.5,63.2L381.5,62.6L381.7,59.7L383.1,57.0L381.9,54.4L378.8,52.6L376.8,52.8L376.4,54.2L375.2,54.0L371.8,51.3L369.5,51.6L364.8,48.9L360.0,51.8L359.5,49.3L357.4,48.9L355.7,46.2L350.1,48.2L348.4,50.8L346.2,49.5L344.1,51.1L344.0,48.3L342.3,46.7L340.6,47.6L338.7,51.8L335.1,51.4L334.2,48.5L332.5,48.2L323.9,55.1L323.8,57.5L317.7,57.9L312.7,54.9L310.0,56.5L309.8,58.4L308.2,59.3L306.5,68.0L306.4,71.5L307.7,75.0L306.9,78.2L304.9,78.5L304.7,79.4L308.9,84.7L314.0,88.0L303.9,99.3L301.3,109.3L302.7,112.7L301.5,115.1L302.5,117.9L302.0,120.0L299.8,122.2L301.3,124.3L298.5,124.5L297.4,127.5L298.3,128.2L296.4,129.9L295.8,131.9L294.4,131.9L292.9,135.3L293.7,136.4L296.5,136.0L298.0,140.1L300.8,142.0L299.9,144.3L302.8,148.7L302.8,154.5L304.5,156.1L302.2,164.0L299.1,166.3L300.2,172.3L317.4,173.8L320.1,176.6L326.4,176.9L329.1,179.5L333.8,177.9L337.2,175.3L338.4,176.1L333.8,181.0L333.7,185.0L331.5,188.5L326.6,192.1L323.0,197.0L322.1,200.4L322.9,206.2L321.8,209.3L322.8,212.5L321.9,215.9L333.2,213.0L339.8,210.1L342.0,208.1L344.3,208.3L346.8,206.9L349.4,206.9L351.4,208.6L367.6,207.7L369.1,211.4L365.2,220.4L365.6,227.8L367.2,229.4L367.0,231.8L373.4,240.9L376.1,243.5L379.1,243.9L403.4,227.8L409.4,219.1L421.7,212.6L432.9,199.8L449.8,191.5L456.0,189.8L458.5,186.6L461.8,181.7L461.3,174.1L462.6,166.6L462.4,160.6L463.4,158.4L461.6,150.5L459.4,146.1L457.3,144.7L456.0,142.3L456.6,136.5L455.3,133.6L456.5,129.8L460.1,128.2L463.9,124.8L466.6,126.0L469.3,129.2L470.5,129.0L471.3,127.6L475.8,126.6L477.7,128.3L479.2,127.7L480.1,128.5L482.5,127.1L482.6,125.6L481.0,124.6L480.6,122.6L482.1,120.7L488.6,119.8L504.2,120.0Z","cx":379.2,"cy":145.2},{"id":"KH-14","name":"Prey Veng","d":"M408.9,550.6L416.1,553.3L419.7,552.7L430.0,558.0L432.9,554.2L434.2,554.0L436.5,549.8L439.7,547.8L442.4,541.9L445.8,544.4L448.9,543.0L452.1,545.5L452.4,544.7L457.7,544.8L468.5,541.7L467.7,538.6L465.7,538.5L463.7,536.8L467.1,530.5L467.4,525.0L471.6,520.6L469.1,518.4L468.4,516.5L468.5,512.4L467.5,509.5L470.0,502.2L472.4,498.9L473.8,500.1L476.2,500.0L473.9,492.1L473.8,480.7L474.9,475.2L476.2,472.9L475.7,468.3L478.4,465.1L477.3,461.6L479.1,459.8L479.6,457.2L486.6,455.3L486.9,453.8L492.2,453.9L495.8,452.2L493.7,451.2L490.9,447.6L489.7,445.6L489.4,442.7L485.6,439.1L483.4,434.3L480.6,431.7L469.0,431.7L447.4,428.4L444.6,429.9L441.7,427.7L439.8,424.4L440.8,423.1L440.1,421.0L441.2,420.3L439.3,417.1L437.4,418.1L433.6,415.4L430.5,415.7L428.5,413.3L422.2,415.3L422.6,416.9L421.8,416.5L420.0,417.6L418.1,421.5L409.8,425.9L408.2,428.0L404.6,429.0L405.6,431.1L404.2,434.1L404.5,436.7L400.4,439.0L399.7,442.4L401.2,444.9L398.2,446.2L398.4,447.5L397.2,448.9L398.5,450.2L399.3,455.4L398.7,456.2L400.1,458.8L401.6,459.3L400.7,461.2L402.9,462.5L404.9,461.7L407.5,463.5L410.6,463.1L412.4,465.7L412.5,468.2L414.5,468.4L414.3,470.1L415.8,471.8L418.4,473.5L419.3,472.5L420.5,473.7L421.7,472.4L424.2,477.3L418.1,482.2L420.7,492.0L421.7,502.4L415.9,518.2L409.6,526.2L409.9,532.0L408.2,543.4Z","cx":446.4,"cy":484.7},{"id":"KH-15","name":"Pursat","d":"M267.2,284.4L225.4,239.0L212.1,249.7L206.7,250.7L205.3,253.9L203.5,255.6L203.6,258.0L205.2,259.3L205.5,261.5L202.6,262.3L201.0,264.0L200.4,270.4L199.6,271.5L196.6,271.3L193.0,272.4L191.6,274.0L191.4,277.1L193.4,278.3L189.7,285.2L190.2,291.7L192.1,294.4L189.6,297.9L192.3,299.9L193.2,299.7L194.0,303.0L192.0,304.9L191.8,306.9L192.7,308.0L191.5,309.4L193.0,312.2L190.1,314.6L188.5,319.6L181.8,320.3L174.7,322.8L167.2,318.3L159.5,315.1L156.7,315.0L155.3,316.1L153.7,316.0L153.5,314.7L148.5,313.6L149.1,314.8L147.0,315.2L146.1,314.5L145.4,316.8L143.0,316.2L137.9,320.5L134.9,319.5L132.0,321.8L128.7,322.6L125.5,326.0L122.3,324.9L117.5,328.6L113.2,329.1L112.7,332.3L106.1,330.9L104.3,326.8L102.7,325.4L100.6,327.2L98.9,330.8L96.3,331.8L95.0,333.3L92.3,332.7L90.8,333.7L89.6,332.9L85.4,338.0L80.3,335.9L76.6,341.8L73.1,337.6L68.5,338.8L64.8,342.8L64.8,351.6L63.1,357.5L63.6,363.1L62.4,365.4L62.9,367.0L61.7,370.2L62.6,373.0L65.7,377.1L66.1,379.2L69.3,383.4L71.0,384.2L72.3,391.8L74.8,393.0L102.6,395.3L119.2,402.5L125.5,403.0L130.9,400.1L134.4,401.1L135.3,398.4L138.5,398.7L140.6,396.5L143.7,397.8L146.7,396.9L147.8,393.6L149.3,392.2L154.0,390.4L154.0,386.1L157.2,384.6L156.4,382.1L157.9,379.4L159.1,379.3L163.7,382.5L169.4,378.3L171.7,380.7L174.0,379.8L178.3,381.3L178.1,382.7L184.7,387.3L187.6,391.4L191.7,392.9L192.0,394.6L190.9,395.7L192.1,396.9L197.4,399.8L200.5,400.1L201.0,402.5L200.2,403.3L202.9,405.0L204.0,405.2L206.7,403.5L209.0,405.5L210.9,404.3L213.4,404.7L219.2,412.0L220.9,415.7L223.0,417.3L225.4,416.5L225.1,414.7L227.8,411.3L231.9,409.5L231.4,404.7L233.8,404.1L234.5,403.1L239.3,404.1L241.5,408.7L245.5,409.1L248.8,406.1L251.7,405.8L249.9,401.1L251.0,399.4L253.2,399.3L253.7,397.1L255.2,397.5L256.5,391.7L256.0,389.4L257.5,389.4L259.0,388.1L263.0,388.7L263.8,387.6L268.5,389.1L268.3,387.3L270.9,383.1L269.7,380.0L268.7,379.7L268.8,371.5L266.9,369.5L268.1,360.4L269.3,357.9L273.4,353.5L279.7,352.1L282.5,348.7L286.8,348.3L290.3,344.1L292.2,337.9L295.5,335.3L297.8,334.8L296.1,329.6L297.3,323.8L296.4,312.3L271.8,291.9Z","cx":207.0,"cy":328.0},{"id":"KH-16","name":"Ratanakiri","d":"M607.5,205.6L626.7,219.3L631.0,223.4L644.4,226.9L649.1,226.2L653.1,227.0L657.1,225.5L659.5,226.4L663.0,224.9L666.6,225.3L667.5,227.2L669.0,227.1L674.0,222.5L673.9,218.9L675.4,217.2L674.3,215.6L675.1,215.5L674.4,214.7L674.9,212.8L672.0,208.9L672.8,208.7L672.0,207.5L673.3,207.1L673.2,205.9L674.9,207.4L677.1,207.7L679.5,206.7L680.8,204.7L682.5,204.5L684.2,205.4L685.4,207.9L688.9,207.7L695.1,203.6L695.1,200.5L696.3,199.3L699.9,200.4L703.1,207.6L709.5,206.7L713.9,212.3L716.9,211.7L717.4,210.6L718.9,210.9L718.6,209.2L723.9,207.1L724.7,205.9L725.9,206.3L727.3,203.9L731.9,209.5L733.2,208.5L734.5,209.6L736.7,208.9L741.2,211.3L743.6,209.6L744.0,208.2L746.6,208.5L750.0,199.4L748.5,176.5L742.3,162.5L742.0,157.0L737.2,145.7L725.4,138.1L726.8,135.1L725.9,133.3L728.3,129.8L725.7,127.2L728.0,124.4L728.4,120.5L726.4,120.0L725.6,118.8L725.9,111.6L724.1,109.1L716.3,110.2L712.3,106.4L714.5,96.8L710.4,93.4L709.3,93.5L709.1,92.3L713.0,85.4L712.4,84.6L713.8,83.0L715.0,83.1L719.3,75.1L718.2,73.1L719.5,70.9L719.1,66.1L716.9,63.6L716.9,62.3L719.3,59.2L719.4,56.8L723.8,54.1L725.1,48.9L726.6,50.7L730.6,50.5L730.7,47.4L733.0,43.2L732.3,42.1L734.1,37.5L733.1,36.0L735.1,34.7L736.6,30.6L734.5,25.1L735.7,23.2L738.3,21.9L738.3,20.6L740.5,19.7L738.9,14.6L739.8,14.4L739.1,11.9L739.9,10.5L737.2,10.0L735.7,11.2L734.8,16.0L732.3,17.5L731.1,19.8L729.1,19.4L727.3,20.4L726.7,21.9L727.5,24.2L725.4,25.1L726.3,26.3L724.7,31.3L725.7,32.5L725.0,33.2L723.4,33.8L717.6,31.1L714.8,31.5L713.0,29.3L713.1,27.8L709.8,25.1L708.1,24.1L704.0,24.6L701.7,27.2L702.1,28.8L700.8,31.3L698.7,31.2L697.7,34.1L698.4,38.3L695.5,40.3L694.3,39.3L691.2,39.0L689.4,45.4L686.8,46.8L686.8,48.0L685.1,49.4L683.3,48.4L682.6,49.6L681.1,49.3L679.2,51.9L675.3,52.7L673.3,51.1L673.1,47.8L671.0,45.8L667.5,44.8L668.7,49.2L664.4,52.0L661.6,58.0L659.1,57.3L658.2,60.1L659.3,60.9L657.7,63.8L654.7,63.8L653.4,62.4L647.6,61.0L647.4,64.0L643.7,63.2L641.3,65.7L641.3,66.9L639.7,66.8L639.0,64.3L636.4,64.1L634.1,62.1L630.1,54.3L628.1,53.5L626.9,57.1L627.4,69.7L628.7,75.2L627.5,84.1L631.7,93.5L632.7,98.4L628.1,105.1L624.8,105.8L620.6,109.3L615.9,109.2L614.1,110.7L608.4,109.8L608.1,113.2L608.9,117.0L610.1,118.2L609.8,122.0L611.5,124.6L610.9,128.0L613.2,129.7L613.6,132.0L614.7,132.0L615.3,133.2L613.8,135.9L615.1,140.9L611.5,145.6L610.8,148.8L608.8,151.2L604.5,154.1L596.7,155.9L596.6,172.7L599.7,173.9L602.2,177.7L602.8,181.1L606.2,187.4L606.3,189.2L608.1,190.6L608.4,192.2L606.8,193.6L607.1,195.0L609.5,196.3L609.2,197.9L610.3,198.9L609.8,202.3L607.5,203.0Z","cx":667.7,"cy":118.7},{"id":"KH-17","name":"Siem Reap","d":"M301.9,117.5L300.9,118.0L299.9,115.6L297.5,114.1L293.2,113.8L291.5,115.4L283.6,114.4L281.0,115.6L279.5,114.7L272.9,119.0L269.7,118.1L267.3,115.7L265.0,114.8L258.4,115.5L258.6,113.4L199.6,113.7L197.1,114.4L194.2,112.8L193.4,114.1L191.9,112.8L190.6,113.8L191.1,114.4L189.7,114.1L189.9,115.3L187.7,116.4L186.0,119.4L185.0,118.8L183.5,120.9L182.5,120.6L182.5,122.4L180.9,121.8L180.9,123.1L179.8,122.2L178.3,123.8L177.5,122.5L177.2,123.5L175.8,123.7L175.3,122.9L174.4,123.7L173.9,122.9L171.5,122.9L171.4,123.6L170.0,122.7L169.5,124.2L168.2,123.8L165.9,125.6L165.1,125.2L164.8,126.3L164.3,125.7L162.5,126.4L163.4,127.8L161.6,131.1L162.6,131.2L162.0,132.5L162.6,133.9L163.6,133.9L163.3,134.9L164.9,134.9L163.1,136.2L163.8,137.2L162.0,137.7L162.5,138.5L163.0,137.9L162.1,138.9L162.5,140.5L161.8,140.3L162.2,141.1L160.4,140.7L162.4,142.1L162.2,143.8L163.5,144.0L161.8,145.4L162.4,145.8L161.6,146.5L163.3,146.5L162.0,147.2L163.0,148.2L161.9,148.4L162.0,150.3L164.6,153.0L159.9,156.9L158.5,159.6L160.3,161.1L158.7,161.2L158.6,162.5L157.5,162.9L158.8,163.9L158.4,164.8L160.2,164.2L159.8,165.2L161.2,166.3L159.5,167.6L160.9,168.3L160.3,169.3L161.5,168.9L160.9,170.1L159.4,170.4L160.2,171.8L161.2,171.6L160.4,173.0L161.2,173.2L161.5,176.0L160.7,176.2L161.0,178.3L159.8,178.1L160.9,180.2L160.1,180.3L160.2,181.2L159.3,180.5L159.6,183.4L158.9,183.7L161.0,185.6L159.4,187.0L158.1,191.1L158.2,192.8L160.7,196.4L161.0,199.1L167.1,201.2L168.0,202.3L169.8,201.2L172.2,202.6L173.8,201.4L176.4,201.8L176.9,203.1L180.6,204.5L181.4,207.2L184.2,207.1L186.2,209.9L190.5,209.1L193.6,209.8L196.3,212.5L198.6,210.9L201.7,213.2L267.2,284.4L273.8,280.4L275.0,280.6L275.3,278.3L280.5,272.3L280.5,270.9L282.2,270.8L282.1,269.6L285.4,269.3L286.0,268.1L293.2,266.0L296.2,259.7L299.1,257.9L302.0,253.8L304.4,253.9L305.5,251.7L306.8,251.6L307.3,249.7L306.2,248.9L306.1,246.6L307.1,244.6L308.0,245.0L308.8,229.7L309.8,226.6L319.7,222.2L322.8,212.5L321.8,209.3L322.9,206.2L322.1,200.4L323.0,197.0L326.6,192.1L331.5,188.5L333.7,185.0L333.8,181.0L338.4,176.1L337.2,175.3L333.8,177.9L329.1,179.5L326.4,176.9L320.1,176.6L317.4,173.8L300.2,172.3L299.1,166.3L302.2,164.0L304.5,156.1L302.8,154.5L302.8,148.7L299.9,144.3L300.8,142.0L298.0,140.1L296.5,136.0L293.7,136.4L292.9,135.3L294.4,131.9L295.8,131.9L296.4,129.9L298.3,128.2L297.4,127.5L298.5,124.5L301.3,124.3L299.8,122.2L302.0,120.0Z","cx":241.8,"cy":198.7},{"id":"KH-19","name":"Stung Treng","d":"M508.4,117.8L504.2,120.0L488.6,119.8L482.1,120.7L480.6,122.6L481.0,124.6L482.6,125.6L482.5,127.1L480.1,128.5L479.2,127.7L477.7,128.3L475.8,126.6L471.3,127.6L470.5,129.0L469.3,129.2L466.6,126.0L463.9,124.8L460.1,128.2L456.5,129.8L455.4,132.1L456.6,136.5L456.0,142.3L457.3,144.7L459.4,146.1L463.1,156.2L461.3,174.1L461.8,181.7L457.8,187.5L459.0,189.1L459.8,193.3L459.0,199.1L459.4,212.1L462.2,213.2L464.8,216.0L465.0,218.9L467.6,219.0L474.7,222.3L479.8,222.3L486.4,225.6L494.8,233.0L503.6,235.5L506.4,234.6L509.3,232.1L512.4,231.9L514.9,230.3L514.6,229.0L517.6,223.8L517.8,219.0L523.2,221.1L525.8,219.5L525.7,215.7L527.0,213.0L534.3,203.9L533.9,201.8L537.8,199.5L545.6,199.0L553.2,200.2L555.8,199.1L556.2,196.3L559.6,193.8L563.9,194.8L565.2,193.5L569.1,194.7L580.9,192.1L591.0,197.4L594.3,201.2L596.9,202.1L600.4,201.6L602.7,204.1L606.9,206.2L607.8,205.1L607.5,203.0L609.8,202.3L610.3,198.9L609.2,197.9L609.5,196.3L607.1,195.0L606.8,193.6L608.4,192.2L608.1,190.6L606.3,189.2L606.2,187.4L602.8,181.1L602.2,177.7L599.7,173.9L596.6,172.7L596.7,155.9L604.5,154.1L608.8,151.2L610.8,148.8L611.5,145.6L615.1,140.9L613.8,135.9L615.3,133.2L614.7,132.0L613.6,132.0L613.2,129.7L610.9,128.0L611.5,124.6L609.8,122.0L610.1,118.2L608.9,117.0L608.1,113.2L608.4,109.8L614.1,110.7L615.9,109.2L620.6,109.3L624.8,105.8L628.1,105.1L632.7,98.4L631.7,93.5L627.5,84.1L628.7,75.2L627.4,69.7L626.9,57.1L628.3,51.5L626.5,47.8L623.9,46.4L623.1,48.2L621.4,48.2L620.8,47.2L615.2,46.1L615.2,44.6L614.5,44.5L610.7,45.3L610.3,43.1L609.2,43.1L608.2,41.0L608.2,37.7L606.8,37.9L606.5,36.0L602.4,37.2L601.1,36.6L602.2,33.7L600.8,31.8L600.5,28.0L598.7,24.1L595.6,24.1L586.8,30.2L586.7,31.5L589.3,35.4L583.7,33.9L582.7,34.8L584.0,39.0L579.8,44.2L573.9,43.9L568.8,45.9L566.4,45.6L565.8,44.3L564.2,44.2L563.5,41.7L560.1,40.3L559.7,41.1L557.9,39.0L556.2,42.6L557.7,45.3L555.7,47.5L555.7,51.7L553.0,56.3L551.0,55.6L548.6,58.5L544.9,58.2L542.7,55.5L539.5,57.7L537.0,55.0L533.9,56.6L534.4,58.6L533.5,60.5L531.7,58.5L530.6,59.6L529.5,58.9L526.4,59.4L522.7,55.6L521.7,58.8L522.6,59.6L522.0,62.4L523.0,64.2L525.1,63.7L526.0,64.5L527.4,70.1L526.2,71.3L526.3,73.5L527.5,76.2L530.6,80.4L537.8,82.2L538.0,87.8L539.4,93.1L548.7,99.9L546.1,105.8L541.7,106.4L539.3,109.6L536.8,110.1L537.2,121.7L523.7,118.8L520.5,119.6L515.0,118.1L510.4,118.8Z","cx":534.9,"cy":129.7},{"id":"KH-20","name":"Svay Rieng","d":"M468.5,541.7L476.0,539.7L484.1,534.5L491.5,533.4L495.5,541.8L503.5,552.4L501.5,557.6L508.3,560.3L513.5,561.0L512.7,557.6L516.4,554.6L514.7,549.8L524.6,559.4L532.6,565.0L545.6,564.9L549.2,568.2L548.7,560.8L545.5,554.6L542.0,550.2L543.9,546.3L542.7,541.1L544.0,540.4L549.1,542.0L551.2,541.4L549.5,537.7L548.7,530.6L544.0,523.4L539.4,525.3L537.7,527.8L536.6,527.4L534.8,523.5L532.8,523.8L531.2,521.4L525.7,517.9L524.4,510.7L517.3,509.9L512.2,506.7L510.0,503.5L509.5,496.8L503.7,497.3L504.5,494.6L504.0,492.5L506.4,486.1L504.4,484.4L505.5,482.1L504.9,479.9L508.7,476.6L509.0,474.0L505.0,471.9L506.4,468.7L505.5,466.2L506.5,462.1L505.8,459.9L503.2,456.9L501.6,457.7L499.2,457.2L499.3,456.5L498.9,457.1L497.1,456.7L496.0,452.3L492.2,453.9L486.9,453.8L486.6,455.3L479.6,457.2L479.1,459.8L477.3,461.6L478.4,465.1L475.7,468.3L476.2,472.9L474.9,475.2L473.8,480.7L473.9,492.1L476.2,500.0L473.8,500.1L472.4,498.9L470.0,502.2L467.5,509.5L468.5,512.4L468.4,516.5L469.1,518.4L471.6,520.6L467.4,525.0L467.1,530.5L463.7,536.8L465.7,538.5L467.7,538.6Z","cx":494.1,"cy":510.1},{"id":"KH-21","name":"Takeo","d":"M342.6,605.0L348.3,607.0L364.4,606.3L368.3,602.8L373.6,593.2L376.7,589.8L396.4,577.9L395.6,572.9L393.5,570.1L391.7,569.3L390.9,563.8L386.8,553.4L387.9,552.8L387.2,551.2L388.6,548.4L387.0,543.5L387.0,539.3L382.1,538.3L381.4,537.0L382.4,533.9L381.6,532.8L382.1,529.9L382.9,529.8L384.2,524.3L385.2,523.6L385.4,515.6L386.4,514.9L384.4,515.0L385.2,513.2L380.8,513.1L379.8,511.8L380.6,508.8L380.0,506.3L374.4,503.4L372.5,499.3L374.2,495.3L374.2,491.1L371.4,490.9L370.5,489.2L367.8,487.9L365.3,488.3L364.7,487.6L362.1,489.1L359.6,489.0L354.8,487.5L348.6,489.8L345.3,487.7L342.3,491.7L341.6,495.4L338.6,514.2L338.6,525.1L332.8,525.7L331.6,526.8L318.2,522.7L314.9,519.2L307.2,520.3L305.0,519.1L302.8,519.7L300.3,518.3L300.3,526.9L303.3,526.3L306.5,528.0L306.5,529.7L307.3,528.9L308.4,529.8L311.1,527.8L311.0,529.4L312.7,529.6L316.0,534.5L318.6,543.1L318.5,548.0L315.9,553.1L317.8,554.1L324.6,554.3L329.3,551.9L334.8,551.3L337.1,552.5L340.4,557.8L341.7,561.0L341.6,565.6L344.5,569.4L341.3,571.5L341.1,575.2L336.6,581.4L337.1,592.1L342.1,592.7L341.7,597.3L342.5,598.2L342.4,602.5L343.4,604.3Z","cx":353.4,"cy":547.5},{"id":"KH-25","name":"Tboung Khmum","d":"M443.0,419.1L440.1,421.0L440.8,423.1L439.8,424.4L441.7,427.7L444.6,429.9L447.4,428.4L469.0,431.7L480.6,431.7L483.4,434.3L485.6,439.1L489.4,442.7L489.7,445.6L490.9,447.6L493.7,451.2L495.8,452.2L496.4,450.9L495.9,449.4L498.4,449.3L501.6,443.5L506.3,441.1L512.1,445.1L516.3,446.1L519.8,442.4L519.4,439.7L522.9,437.2L524.6,434.0L523.9,430.7L524.5,428.5L525.8,427.2L528.4,426.6L532.1,426.9L538.6,431.7L540.7,431.3L543.8,432.5L549.2,430.1L549.8,431.9L552.2,433.7L557.4,433.8L559.7,434.9L560.6,435.9L560.2,437.0L564.3,440.5L564.2,441.7L566.8,441.3L568.6,439.7L569.9,440.5L573.8,438.3L576.3,438.3L583.2,442.1L585.5,442.0L585.9,439.2L583.8,437.1L580.4,428.3L583.1,422.4L585.0,420.3L583.7,417.8L584.0,415.4L584.9,414.0L587.7,413.8L579.6,398.3L578.4,398.1L575.3,401.5L573.3,401.3L572.0,402.1L566.1,399.9L558.2,401.6L555.4,399.6L553.6,401.1L553.3,399.9L550.4,400.0L550.3,399.3L547.5,402.1L547.1,399.9L545.7,399.8L546.8,399.0L546.4,395.4L547.8,393.8L546.7,389.9L544.4,389.1L543.0,387.1L542.0,388.0L541.4,387.4L541.0,388.4L540.9,386.9L539.2,386.9L538.1,384.1L537.3,385.2L537.4,384.2L535.7,384.0L534.0,385.0L532.8,384.6L533.0,383.1L532.1,383.6L529.8,382.5L528.6,383.2L529.5,382.0L528.2,381.1L530.7,379.0L530.1,377.5L530.9,376.2L529.5,375.4L529.2,374.1L528.4,374.2L528.8,372.4L526.6,374.0L524.8,373.9L525.1,371.8L523.4,369.6L524.0,369.0L521.9,368.4L521.7,369.3L520.3,367.6L521.7,367.6L521.5,366.0L520.4,366.5L519.8,365.5L518.4,366.9L516.1,366.1L515.1,366.7L512.8,363.1L510.6,364.3L509.8,363.3L509.9,364.3L507.6,364.8L506.0,364.6L505.4,363.5L504.4,364.1L503.6,363.0L502.0,365.9L500.8,365.7L498.7,360.4L498.7,358.0L487.0,357.9L483.5,355.3L468.1,351.9L464.8,352.1L461.9,353.9L458.7,358.6L456.8,380.1L459.2,387.6L457.7,390.1L453.1,390.3L451.4,391.4L450.5,389.4L449.3,391.4L448.3,402.5L446.3,407.2L447.8,408.9L446.2,410.8L445.2,417.9L444.1,416.7Z","cx":497.9,"cy":402.0}]};
+</script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var db = null, downloads = null, canWrite = true, loaded = false, loadError = false;
+  var pending = null, importing = false, shared = false, seeding = false;
+  var farms = [], query = '', cropFilter = '', provFilter = '', editingId = null, confirmId = null;
+  var MAP = window.CAMBODIA_MAP || null, mapBuilt = false;
+  var PROV_ALIAS = { siemreap: 'Siem Reap', sihanoukville: 'Preah Sihanouk', kampongsom: 'Preah Sihanouk', mondolkiri: 'Mondulkiri', mondulkiri: 'Mondulkiri',
+    ratanakkiri: 'Ratanakiri', ratanakiri: 'Ratanakiri', banteaymeanchey: 'Banteay Meanchey', banteymeanchey: 'Banteay Meanchey', oddarmeanchey: 'Oddar Meanchey',
+    otdarmeanchey: 'Oddar Meanchey', tbongkhmum: 'Tboung Khmum', tboungkhmum: 'Tboung Khmum', kracheh: 'Kratie', kampongsoam: 'Preah Sihanouk', krongkep: 'Kep', kaebprovince: 'Kep', kaeb: 'Kep',
+    pouthisat: 'Pursat', takev: 'Takeo', stoengtreng: 'Stung Treng', stungtreng: 'Stung Treng', kampot: 'Kampot', phnompenh: 'Phnom Penh', krongpailin: 'Pailin', kohkong: 'Koh Kong', kaohkong: 'Koh Kong' };
+  if (MAP) MAP.provinces.forEach(function(p){ PROV_ALIAS[String(p.name).toLowerCase().replace(/[^a-z]/g, '')] = p.name; });
+  function provName(s){
+    var k = String(s || '').toLowerCase().replace(/province|provinces|khaet|krong/g, '').replace(/[^a-z]/g, '');
+    return k ? (PROV_ALIAS[k] || '') : '';
+  }
+  var rows = [];
+  var statusTimer = null;
+  var BASE_CROPS = ['Cassava','Cashew Nut','Rubber','Rice','Sugarcane','Coconut','Durian','Vegetable','Grass','Acacia','Eucalyptus tree','Cow','Orchard','Resort'];
+
+  function h(tag, attrs){
+    var e = document.createElement(tag);
+    attrs = attrs || {};
+    for (var k in attrs){
+      var v = attrs[k];
+      if (k === 'class') e.className = v;
+      else if (k.indexOf('on') === 0) e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, '');
+      else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    for (var i = 2; i < arguments.length; i++){
+      var kids = [].concat(arguments[i]);
+      for (var j = 0; j < kids.length; j++){
+        var c = kids[j];
+        if (c == null || c === false) continue;
+        e.append(c.nodeType ? c : document.createTextNode(String(c)));
+      }
+    }
+    return e;
+  }
+  function fmt(n){ return Number(n || 0).toLocaleString('en-US'); }
+  function farmTotal(f){
+    return (f.rows || []).reduce(function(s, r){ return r.unit === 'head' ? s : s + (Number(r.amount) || 0); }, 0);
+  }
+  function key(s){ return String(s || '').trim().toLowerCase(); }
+
+  function say(msg){
+    $('status').textContent = msg;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(function(){ $('status').textContent = ''; }, 3500);
+  }
+
+  /* ---------- list ---------- */
+  function visibleFarms(ignoreProv){
+    var q = key(query);
+    return farms.filter(function(f){
+      var crops = (f.rows || []).map(function(r){ return key(r.crop); });
+      if (cropFilter && crops.indexOf(cropFilter) < 0) return false;
+      if (!ignoreProv && provFilter && provName(f.province) !== provFilter) return false;
+      if (!q) return true;
+      return key(f.name).indexOf(q) >= 0 || key(f.province).indexOf(q) >= 0 || crops.some(function(c){ return c.indexOf(q) >= 0; });
+    });
+  }
+
+  /* ---------- Cambodia map ---------- */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function shortHa(n){ return n >= 10000 ? (Math.round(n / 1000)) + 'k' : n >= 1000 ? (Math.round(n / 100) / 10) + 'k' : String(Math.round(n)); }
+  function mapHa(f){
+    return (f.rows || []).reduce(function(s, r){
+      if (r.unit === 'head') return s;
+      if (cropFilter && key(r.crop) !== cropFilter) return s;
+      return s + (Number(r.amount) || 0);
+    }, 0);
+  }
+  function buildMap(){
+    var svg = $('kh-map');
+    svg.setAttribute('viewBox', '0 0 ' + MAP.width + ' ' + MAP.height);
+    var gp = document.createElementNS(SVGNS, 'g'), gl = document.createElementNS(SVGNS, 'g');
+    MAP.provinces.forEach(function(p){
+      var path = document.createElementNS(SVGNS, 'path');
+      path.setAttribute('d', p.d);
+      path.setAttribute('data-prov', p.name);
+      path.setAttribute('tabindex', '0');
+      path.setAttribute('role', 'button');
+      var t = document.createElementNS(SVGNS, 'title'); path.appendChild(t);
+      path.addEventListener('click', function(){ toggleProv(p.name); });
+      path.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); toggleProv(p.name); } });
+      gp.appendChild(path);
+      var tx = document.createElementNS(SVGNS, 'text');
+      tx.setAttribute('x', p.cx); tx.setAttribute('y', p.cy); tx.setAttribute('data-prov', p.name);
+      gl.appendChild(tx);
+    });
+    svg.appendChild(gp); svg.appendChild(gl);
+    mapBuilt = true;
+  }
+  function toggleProv(name){
+    provFilter = provFilter === name ? '' : name;
+    render();
+  }
+  function renderMap(){
+    var box = $('mapbox');
+    var show = !!MAP && !!db && loaded && !loadError && farms.length > 0;
+    box.hidden = !show;
+    if (!show) return;
+    if (!mapBuilt) buildMap();
+    var list = visibleFarms(true), by = {}, placed = 0, unplaced = 0;
+    list.forEach(function(f){
+      var p = provName(f.province);
+      if (!p){ unplaced++; return; }
+      placed++;
+      by[p] = by[p] || { ha: 0, n: 0 };
+      by[p].ha += mapHa(f); by[p].n++;
+    });
+    var max = 0;
+    Object.keys(by).forEach(function(p){ if (by[p].ha > max) max = by[p].ha; });
+    var cropLabel = cropFilter ? (($('chips').querySelector('[aria-pressed=true]') || {}).firstChild || {}).textContent || cropFilter : '';
+    $('map-sub').textContent = (cropLabel ? cropLabel + ' hectares' : 'Hectares of contract farming') + ' by province. Click a province to filter the list.';
+    [].forEach.call($('kh-map').querySelectorAll('path'), function(el){
+      var name = el.getAttribute('data-prov'), d = by[name];
+      if (d){
+        var pct = max > 0 ? Math.round(12 + 88 * Math.sqrt(d.ha / max)) : 12;
+        el.style.fill = 'color-mix(in srgb, var(--map-hi) ' + pct + '%, var(--map-lo))';
+      } else el.style.fill = 'var(--map-none)';
+      el.classList.toggle('sel', provFilter === name);
+      el.setAttribute('aria-pressed', String(provFilter === name));
+      el.setAttribute('aria-label', name + (d ? ', ' + fmt(d.ha) + ' hectares, ' + d.n + ' record' + (d.n === 1 ? '' : 's') : ', no records'));
+      el.firstChild.textContent = el.getAttribute('aria-label');
+    });
+    [].forEach.call($('kh-map').querySelectorAll('text'), function(el){
+      var d = by[el.getAttribute('data-prov')];
+      el.textContent = d ? shortHa(d.ha) : '';
+    });
+    $('lg-lo').textContent = '0';
+    $('lg-hi').textContent = fmt(max);
+    var pick = $('map-pick');
+    pick.textContent = '';
+    if (provFilter){
+      var d = by[provFilter] || { ha: 0, n: 0 };
+      pick.append(h('h3', {}, provFilter), h('b', {}, fmt(d.ha) + ' ha'),
+        h('p', {}, d.n + ' contract farming record' + (d.n === 1 ? '' : 's') + (cropLabel ? ' with ' + cropLabel : '')),
+        h('button', { class: 'link', type: 'button', style: 'padding:6px 0 0;color:var(--accent)', onclick: function(){ provFilter = ''; render(); } }, 'Show all provinces'));
+    } else {
+      var tot = Object.keys(by).reduce(function(s, p){ return s + by[p].ha; }, 0);
+      pick.append(h('h3', {}, 'All provinces'), h('b', {}, fmt(tot) + ' ha'),
+        h('p', {}, placed + ' record' + (placed === 1 ? '' : 's') + ' in ' + Object.keys(by).length + ' province' + (Object.keys(by).length === 1 ? '' : 's') + (cropLabel ? ' with ' + cropLabel : '')));
+    }
+    var rank = $('map-rank');
+    rank.textContent = '';
+    Object.keys(by).sort(function(a, b){ return by[b].ha - by[a].ha || a.localeCompare(b); }).forEach(function(p){
+      rank.append(h('li', {}, h('button', { type: 'button', 'aria-pressed': String(provFilter === p), onclick: function(){ toggleProv(p); } },
+        p, h('span', {}, fmt(by[p].ha) + ' ha · ' + by[p].n))));
+    });
+    $('map-unplaced').textContent = unplaced
+      ? unplaced + ' record' + (unplaced === 1 ? ' has' : 's have') + ' no province yet' + (canWrite ? ', so ' + (unplaced === 1 ? 'it is' : 'they are') + ' not on the map. Edit a record to set its province.' : '.')
+      : '';
+  }
+
+  function renderStats(){
+    var ha = 0, set = {};
+    farms.forEach(function(f){
+      ha += farmTotal(f);
+      (f.rows || []).forEach(function(r){ if (key(r.crop)) set[key(r.crop)] = 1; });
+    });
+    $('s-count').textContent = fmt(farms.length);
+    $('s-ha').textContent = fmt(ha);
+    $('s-crops').textContent = fmt(Object.keys(set).length);
+  }
+
+  function renderChips(){
+    var box = $('chips');
+    box.textContent = '';
+    var counts = {}, names = {};
+    farms.forEach(function(f){
+      var seen = {};
+      (f.rows || []).forEach(function(r){
+        var k = key(r.crop);
+        if (!k || seen[k]) return;
+        seen[k] = 1; counts[k] = (counts[k] || 0) + 1; names[k] = names[k] || String(r.crop).trim();
+      });
+    });
+    var keys = Object.keys(counts).sort(function(a, b){ return counts[b] - counts[a] || a.localeCompare(b); });
+    if (!keys.length) return;
+    if (cropFilter && !counts[cropFilter]) cropFilter = '';
+    box.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!cropFilter), onclick: function(){ cropFilter = ''; render(); } }, 'All crops'));
+    keys.forEach(function(k){
+      box.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(cropFilter === k), onclick: function(){ cropFilter = (cropFilter === k ? '' : k); render(); } },
+        names[k], h('small', {}, counts[k])));
+    });
+  }
+
+  function card(f){
+    var tools = canWrite ? h('div', { class: 'tools' },
+      h('button', { class: 'link', type: 'button', onclick: function(){ openForm(f); } }, 'Edit'),
+      h('button', { class: 'link', type: 'button', onclick: function(){ confirmId = f.id; render(); } }, 'Delete')
+    ) : null;
+    var body = (f.rows || []).map(function(r){
+      var isHead = r.unit === 'head';
+      return h('tr', {},
+        h('td', {}, r.crop),
+        h('td', { class: 'n' }, fmt(r.amount), isHead ? h('small', {}, 'head') : null),
+        h('td', {}, r.timing || '—')
+      );
+    });
+    var el = h('article', { class: 'card' },
+      h('div', { class: 'band' }, h('h3', {}, f.name, provName(f.province) ? h('span', { class: 'prov' }, provName(f.province)) : null), tools),
+      confirmId === f.id ? h('div', { class: 'confirm' },
+        h('span', {}, 'Delete this contract farming?'),
+        h('button', { type: 'button', onclick: function(){ removeFarm(f); } }, 'Yes, delete'),
+        h('button', { type: 'button', onclick: function(){ confirmId = null; render(); } }, 'Keep')
+      ) : null,
+      h('div', { class: 'tablewrap' },
+        h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'Crop'), h('th', { class: 'n' }, 'Hectares'), h('th', {}, 'Timing'))),
+          h('tbody', {}, body)
+        )
+      ),
+      h('div', { class: 'foot' }, h('span', {}, 'Total'), h('b', {}, fmt(farmTotal(f)))
+      )
+    );
+    return el;
+  }
+
+  function renderList(){
+    var box = $('list');
+    box.textContent = '';
+    if (!db){
+      box.append(h('div', { class: 'empty' },
+        h('h2', {}, 'Records are not available in this view'),
+        h('p', {}, 'Open this page while signed in to claude.ai to see and add contract farming records.')));
+      return;
+    }
+    if (loadError){
+      box.append(h('div', { class: 'empty' }, h('h2', {}, 'Could not load the records'), h('p', {}, 'Reload the page to try again.')));
+      return;
+    }
+    if (!loaded){
+      box.append(h('div', { class: 'empty' }, h('h2', {}, 'Loading contract farming records'), h('p', {}, 'Companies, crops and hectares will appear here.')));
+      return;
+    }
+    if (!farms.length){
+      box.append(h('div', { class: 'empty' },
+        h('h2', {}, 'No contract farming added yet'),
+        h('p', {}, 'Each record holds a company name and the crops it farms, with hectares and timing.'),
+        h('div', { class: 'actions' },
+          canWrite ? h('button', { class: 'primary', type: 'button', onclick: function(){ openForm(null); } }, '+ Add contract farming') : null,
+          shared ? h('button', { type: 'button', disabled: seeding, onclick: seedShared }, seeding ? 'Loading\u2026' : 'Load the original 27 records') : null)));
+      return;
+    }
+    var list = visibleFarms();
+    if (!list.length){
+      box.append(h('div', { class: 'empty' }, h('h2', {}, 'No match'), h('p', {}, 'Nothing matches your search. Clear the search, the crop filter or the province on the map.')));
+      return;
+    }
+    var grid = h('div', { class: 'grid' });
+    list.forEach(function(f){ grid.append(card(f)); });
+    box.append(grid);
+  }
+
+  function renderCropList(){
+    var seen = {}, dl = $('dl-crops');
+    dl.textContent = '';
+    BASE_CROPS.concat(farms.reduce(function(a, f){ return a.concat((f.rows || []).map(function(r){ return r.crop; })); }, [])).forEach(function(c){
+      var k = key(c);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      dl.append(h('option', { value: c }));
+    });
+  }
+
+  function render(){
+    renderStats();
+    renderChips();
+    renderMap();
+    renderList();
+    renderCropList();
+    var sheetOk = typeof XLSX !== 'undefined';
+    $('btn-add').hidden = !canWrite || !db;
+    $('btn-upload').hidden = !canWrite || !db || !sheetOk;
+    $('btn-xlsx').hidden = !downloads || !sheetOk || !farms.length;
+    $('btn-csv').hidden = !downloads || !sheetOk || !farms.length;
+    if (pending && !$('import-panel').hidden) refreshPreview();
+  }
+
+  /* ---------- form ---------- */
+  function blankRow(){ return { crop: '', amount: '', unit: 'ha', timing: '' }; }
+
+  function updateLive(){
+    var t = rows.reduce(function(s, r){ return r.unit === 'head' ? s : s + (Number(r.amount) || 0); }, 0);
+    $('f-total').textContent = fmt(t);
+  }
+
+  function renderRows(focusLast){
+    var box = $('rows');
+    box.textContent = '';
+    rows.forEach(function(r, i){
+      var crop = h('input', { type: 'text', id: 'r' + i + '-crop', list: 'dl-crops', value: r.crop, placeholder: 'Crop', 'aria-label': 'Crop, row ' + (i + 1), autocomplete: 'off' });
+      crop.addEventListener('input', function(){ r.crop = crop.value; });
+      var amt = h('input', { type: 'number', id: 'r' + i + '-amt', min: '0', step: 'any', value: r.amount, placeholder: '0', 'aria-label': 'Size, row ' + (i + 1), inputmode: 'decimal' });
+      amt.addEventListener('input', function(){ r.amount = amt.value; updateLive(); });
+      var unit = h('select', { id: 'r' + i + '-unit', 'aria-label': 'Unit, row ' + (i + 1) },
+        h('option', { value: 'ha' }, 'ha'), h('option', { value: 'head' }, 'head'));
+      unit.value = r.unit;
+      unit.addEventListener('change', function(){ r.unit = unit.value; updateLive(); });
+      var tim = h('input', { type: 'text', id: 'r' + i + '-timing', list: 'dl-timing', value: r.timing, placeholder: 'By Season', 'aria-label': 'Timing, row ' + (i + 1), autocomplete: 'off' });
+      tim.addEventListener('input', function(){ r.timing = tim.value; });
+      var del = h('button', { type: 'button', 'aria-label': 'Remove row ' + (i + 1), onclick: function(){
+        rows.splice(i, 1); if (!rows.length) rows.push(blankRow()); renderRows(); updateLive();
+      } }, '×');
+      box.append(h('div', { class: 'roweditor' },
+        h('div', { class: 'c-crop' }, crop), h('div', {}, amt), h('div', {}, unit), h('div', { class: 'c-timing' }, tim), h('div', { class: 'c-x' }, del)));
+    });
+    if (focusLast){ var el = $('r' + (rows.length - 1) + '-crop'); if (el) el.focus(); }
+  }
+
+  function openForm(f){
+    editingId = f ? f.id : null;
+    $('panel-title').textContent = f ? 'Edit contract farming' : 'Add contract farming';
+    $('btn-save').textContent = f ? 'Save changes' : 'Save contract farming';
+    $('f-name').value = f ? f.name : '';
+    var fp = $('f-prov');
+    if (fp.options.length < 2 && MAP) MAP.provinces.forEach(function(p){ fp.append(h('option', { value: p.name }, p.name)); });
+    fp.value = f ? provName(f.province) : (provFilter || '');
+    rows = f && f.rows && f.rows.length
+      ? f.rows.map(function(r){ return { crop: r.crop || '', amount: r.amount, unit: r.unit === 'head' ? 'head' : 'ha', timing: r.timing || '' }; })
+      : [blankRow()];
+    $('f-err').textContent = '';
+    renderRows();
+    updateLive();
+    closeImport();
+    $('panel').hidden = false;
+    $('panel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    $('f-name').focus();
+  }
+  function closeForm(){ $('panel').hidden = true; editingId = null; }
+
+  function saveForm(){
+    var err = $('f-err');
+    var name = $('f-name').value.trim();
+    if (!name){ err.textContent = 'Enter the contract farming name.'; $('f-name').focus(); return; }
+    var clean = [];
+    for (var i = 0; i < rows.length; i++){
+      var r = rows[i], crop = String(r.crop || '').trim();
+      if (!crop && (r.amount === '' || r.amount == null) && !String(r.timing || '').trim()) continue;
+      if (!crop){ err.textContent = 'Row ' + (i + 1) + ' needs a crop name.'; return; }
+      var n = Number(r.amount);
+      if (r.amount === '' || r.amount == null || !isFinite(n) || n < 0){ err.textContent = 'Row ' + (i + 1) + ' needs a size of 0 or more.'; return; }
+      clean.push({ crop: crop, amount: n, unit: r.unit === 'head' ? 'head' : 'ha', timing: String(r.timing || '').trim() });
+    }
+    if (!clean.length){ err.textContent = 'Add at least one crop.'; return; }
+    err.textContent = '';
+    var btn = $('btn-save');
+    btn.disabled = true;
+    var existing = editingId ? farms.filter(function(f){ return f.id === editingId; })[0] : null;
+    var doc = { name: name, province: $('f-prov').value, rows: clean, order: existing && existing.order != null ? existing.order : Date.now() };
+    var ref = editingId ? db.collection('farms').doc(editingId) : db.collection('farms').doc();
+    ref.set(doc).then(function(){
+      btn.disabled = false;
+      closeForm();
+      say(editingId === null && !existing ? 'Added ' + name : 'Saved ' + name);
+    }, function(e){
+      btn.disabled = false;
+      err.textContent = e && e.code === 'invalid_argument'
+        ? 'You can view this page but not change its records.'
+        : (e && e.code === 'quota_exceeded' ? 'The record limit is full. Delete a record first.' : 'Could not save. Try again.');
+    });
+  }
+
+  function removeFarm(f){
+    db.collection('farms').doc(f.id).delete().then(function(){
+      confirmId = null; say('Deleted ' + f.name);
+    }, function(){ confirmId = null; render(); say('Could not delete. Try again.'); });
+  }
+
+  /* ---------- export ---------- */
+  var HEAD = ['No.', 'Contract Farming', 'Province', 'Crop', 'Size', 'Unit', 'Timing', 'Total (ha)'];
+
+  function tableRows(list){
+    var out = [HEAD];
+    list.forEach(function(f, i){
+      (f.rows || []).forEach(function(r, j){
+        out.push([i + 1, f.name, provName(f.province) || f.province || '', r.crop, Number(r.amount) || 0, r.unit === 'head' ? 'head' : 'ha', r.timing || '', j === 0 ? farmTotal(f) : '']);
+      });
+    });
+    return out;
+  }
+  function stamp(){ return new Date().toISOString().slice(0, 10); }
+  function sheetFrom(aoa){
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 6 }, { wch: 46 }, { wch: 18 }, { wch: 18 }, { wch: 10 }, { wch: 7 }, { wch: 14 }, { wch: 12 }];
+    return ws;
+  }
+  function saveFile(filename, data){
+    return downloads.save({ filename: filename, data: data }).then(function(){
+      say('Saved ' + filename);
+    }, function(e){
+      if (e && e.code === 'declined') return;
+      say('Could not save the file.');
+    });
+  }
+  function exportAs(kind, aoa, name){
+    if (!downloads || typeof XLSX === 'undefined') return;
+    var ws = sheetFrom(aoa);
+    if (kind === 'xlsx'){
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Contract Farming');
+      var buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+      return saveFile(name + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    }
+    return saveFile(name + '.csv', '﻿' + XLSX.utils.sheet_to_csv(ws));
+  }
+
+  /* ---------- upload ---------- */
+  function norm(s){ return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  var COLS = {
+    name: ['contractfarming', 'contractfarmingname', 'contractfarm', 'company', 'companyname', 'name', 'farm', 'farmname'],
+    crop: ['crop', 'crops'],
+    size: ['hecta', 'hectare', 'hectares', 'ha', 'size', 'area', 'amount'],
+    unit: ['unit'],
+    timing: ['timing', 'time'],
+    province: ['province', 'provincename', 'location', 'khaet'],
+    no: ['no', 'number']
+  };
+  function findCol(headers, keys){
+    for (var i = 0; i < headers.length; i++){ if (keys.indexOf(headers[i]) >= 0) return i; }
+    return -1;
+  }
+  function cell(row, i){ return i < 0 || row[i] == null ? '' : row[i]; }
+
+  function parseRows(aoa){
+    var hi = -1, cols = null;
+    for (var i = 0; i < Math.min(aoa.length, 15); i++){
+      var hn = aoa[i].map(norm);
+      var n = findCol(hn, COLS.name), c = findCol(hn, COLS.crop);
+      if (n >= 0 && c >= 0){
+        hi = i;
+        cols = { name: n, crop: c, size: findCol(hn, COLS.size), unit: findCol(hn, COLS.unit), timing: findCol(hn, COLS.timing), province: findCol(hn, COLS.province), no: findCol(hn, COLS.no) };
+        break;
+      }
+    }
+    if (hi < 0) return { error: 'Could not find the Contract Farming and Crop columns. Use the columns Contract Farming, Crop, Size, Unit and Timing, or a file exported from this page.' };
+    if (cols.size < 0) return { error: 'Could not find a size column. Name it Size, Hectares or Hecta.' };
+    var groups = [], issues = [], rowCount = 0, cur = null;
+    for (var r = hi + 1; r < aoa.length; r++){
+      var row = aoa[r], line = r + 1;
+      var name = String(cell(row, cols.name)).trim();
+      var crop = String(cell(row, cols.crop)).trim();
+      var rawSize = cell(row, cols.size);
+      var noVal = String(cell(row, cols.no)).trim();
+      if (!name && !crop && rawSize === '') continue;
+      if (!crop){ issues.push('Row ' + line + ': crop is missing'); continue; }
+      if (!name){
+        if (!cur){ issues.push('Row ' + line + ': contract farming name is missing'); continue; }
+        name = cur.name;
+      }
+      var size = typeof rawSize === 'number' ? rawSize : parseFloat(String(rawSize).replace(/,/g, ''));
+      if (!isFinite(size) || size < 0){ issues.push('Row ' + line + ': size is not a number'); continue; }
+      var unit = /head/i.test(String(cell(row, cols.unit))) ? 'head' : 'ha';
+      var timing = String(cell(row, cols.timing)).trim();
+      var prov = String(cell(row, cols.province)).trim();
+      if (!cur || key(name) !== key(cur.name) || (noVal && noVal !== cur.no)){
+        cur = { name: name, no: noVal, province: '', rows: [] };
+        groups.push(cur);
+      }
+      if (prov && !cur.province) cur.province = provName(prov) || prov;
+      cur.rows.push({ crop: crop, amount: size, unit: unit, timing: timing });
+      rowCount++;
+    }
+    if (!groups.length) return { error: 'No contract farming rows were found in this file.' };
+    return { groups: groups.map(function(g){ return { name: g.name, province: g.province, rows: g.rows }; }), issues: issues, rowCount: rowCount };
+  }
+
+  function sig(name, rs){
+    return key(name) + '|' + rs.map(function(r){
+      return [key(r.crop), Number(r.amount) || 0, r.unit === 'head' ? 'head' : 'ha', key(r.timing)].join(':');
+    }).join(';');
+  }
+  function importList(){
+    if (!pending || pending.error) return [];
+    var have = {};
+    farms.forEach(function(f){ have[sig(f.name, f.rows || [])] = 1; });
+    var skip = $('u-skip').checked;
+    return pending.groups.filter(function(g){ return !(skip && have[sig(g.name, g.rows)]); });
+  }
+
+  function refreshPreview(){
+    if (importing) return;
+    var box = $('u-preview'), go = $('u-go'), wrap = $('u-skip-wrap');
+    box.textContent = '';
+    if (!pending){ go.hidden = true; wrap.hidden = true; return; }
+    if (pending.error){
+      box.append(h('p', { class: 'err' }, pending.error));
+      go.hidden = true; wrap.hidden = true;
+      return;
+    }
+    var list = importList(), skipped = pending.groups.length - list.length;
+    box.append(h('p', { class: 'hint' }, h('b', {}, pending.groups.length), ' contract farming records and ', h('b', {}, pending.rowCount), ' crop rows found in ', pending.fileName, '.'));
+    if (skipped > 0) box.append(h('p', { class: 'hint' }, skipped + ' already exist and will be skipped.'));
+    if (list.length){
+      var ul = h('ul', { class: 'plain' });
+      list.slice(0, 6).forEach(function(g){ ul.append(h('li', {}, g.name, h('span', {}, fmt(farmTotal(g)) + ' ha'))); });
+      if (list.length > 6) ul.append(h('li', {}, '… and ' + (list.length - 6) + ' more'));
+      box.append(ul);
+    }
+    if (pending.issues.length){
+      var iss = h('ul', { class: 'issues' });
+      pending.issues.slice(0, 5).forEach(function(t){ iss.append(h('li', {}, t)); });
+      if (pending.issues.length > 5) iss.append(h('li', {}, (pending.issues.length - 5) + ' more rows skipped'));
+      box.append(h('p', { class: 'hint' }, 'These rows are skipped:'), iss);
+    }
+    wrap.hidden = false;
+    go.hidden = false;
+    go.disabled = !list.length;
+    go.textContent = list.length ? 'Import ' + list.length + ' record' + (list.length === 1 ? '' : 's') : 'Nothing new to import';
+  }
+
+  function openImport(){
+    closeForm();
+    pending = null; importing = false;
+    $('u-file').value = '';
+    $('u-err').textContent = '';
+    $('u-progress').textContent = '';
+    refreshPreview();
+    $('import-panel').hidden = false;
+    $('import-panel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function closeImport(){
+    $('import-panel').hidden = true;
+    pending = null; importing = false;
+  }
+
+  function doImport(){
+    var list = importList();
+    if (!list.length || !db) return;
+    var go = $('u-go'), i = 0, base = Date.now();
+    importing = true;
+    go.disabled = true;
+    $('u-err').textContent = '';
+    (function next(){
+      if (i >= list.length){
+        var n = list.length;
+        closeImport();
+        say('Imported ' + n + ' contract farming record' + (n === 1 ? '' : 's'));
+        return;
+      }
+      $('u-progress').textContent = 'Importing ' + (i + 1) + ' of ' + list.length + '…';
+      var g = list[i];
+      db.collection('farms').doc().set({ name: g.name, province: g.province || '', rows: g.rows, order: base + i }).then(function(){
+        i++; next();
+      }, function(e){
+        importing = false;
+        $('u-progress').textContent = '';
+        $('u-err').textContent = 'Stopped after ' + i + ' of ' + list.length + ' records. ' +
+          (e && e.code === 'quota_exceeded' ? 'The record limit is full.' : 'Could not save. Try again.');
+        refreshPreview();
+      });
+    })();
+  }
+
+  $('btn-upload').addEventListener('click', openImport);
+  $('u-cancel').addEventListener('click', closeImport);
+  $('u-go').addEventListener('click', doImport);
+  $('u-skip').addEventListener('change', refreshPreview);
+  $('u-file').addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    $('u-err').textContent = '';
+    if (typeof XLSX === 'undefined'){ pending = { error: 'The file reader did not load. Reload the page and try again.' }; refreshPreview(); return; }
+    file.arrayBuffer().then(function(buf){
+      var wb = XLSX.read(buf, { type: 'array', codepage: 65001 });
+      var ws = wb.Sheets[wb.SheetNames[0]];
+      var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+      pending = parseRows(aoa);
+      pending.fileName = file.name;
+      refreshPreview();
+    }).catch(function(){
+      pending = { error: 'This file could not be read. Use an .xlsx or .csv file.' };
+      refreshPreview();
+    });
+  });
+  $('btn-xlsx').addEventListener('click', function(){ exportAs('xlsx', tableRows(farms), 'contract-farming-' + stamp()); });
+  $('btn-csv').addEventListener('click', function(){ exportAs('csv', tableRows(farms), 'contract-farming-' + stamp()); });
+
+  /* ---------- wiring ---------- */
+  $('q').addEventListener('input', function(e){ query = e.target.value; renderMap(); renderList(); });
+  $('btn-add').addEventListener('click', function(){ openForm(null); });
+  $('btn-row').addEventListener('click', function(){ rows.push(blankRow()); renderRows(true); });
+  $('btn-cancel').addEventListener('click', closeForm);
+  $('btn-save').addEventListener('click', saveForm);
+  $('panel').addEventListener('keydown', function(e){ if (e.key === 'Escape') closeForm(); });
+  $('f-name').addEventListener('keydown', function(e){ if (e.key === 'Enter') saveForm(); });
+
+  render();
+
+  /* ---------- browser storage (replaces the Claude platform database) ---------- */
+  var STORE_KEY = 'contract-farming-registry-v1';
+  var memStore = null;
+  function R(crop, amount, timing, unit){ return { crop: crop, amount: amount, unit: unit || 'ha', timing: timing || '' }; }
+  var SEED = [
+    ['SAL SOPHEA', [R('Cassava',5000,'By Season'), R('Cashew Nut',5000,'By Season'), R('Rubber',5000,'By Season')]],
+    ['Rithy Granit', [R('Rubber',400,'By Season'), R('Resort',100,'')]],
+    ['China Dynamic Investment Co., Ltd', [R('Sugarcane',3000,'By Season'), R('Cashew Nut',3000,'By Season')]],
+    ['TASU SAEN CHEY COMMUNITY', [R('Rice',500,'2'), R('Cassava',500,'1'), R('Cashew Nut',500,'1'), R('Rubber',500,'By Season')]],
+    ['Krek (Cambodia) Co.Ltd', [R('Rubber',250,'By Season'), R('Durian',250,'By Season')]],
+    ['Global Green', [R('Cassava',1500,'1'), R('Cashew Nut',1500,'1'), R('Durian',1000,'1')]],
+    ['Dang Sinheng', [R('Rice',250,'1'), R('Cassava',250,'1')]],
+    ['Huy Hok Sugarcane', [R('Sugarcane',5000,'1')]],
+    ['Mega first plantation (Cambodia) LTD', [R('Coconut',2000,'By Season'), R('Orchard',2000,'By Season')]],
+    ['SAL SOPHEA', [R('Cassava',2000,'By Season'), R('Cashew Nut',2000,'By Season'), R('Rubber',2000,'By Season')]],
+    ['Chea dy and Chea leakna Agriculture community', [R('Rice',700,'2')]],
+    ['Bonle Chamros Cheay Krong Kampong Speu Agricultural Cooperative', [R('Vegetable',250,'By Month')], 'Kampong Speu'],
+    ['SANG SINHENG', [R('Rice',500,'2')]],
+    ['Trapeang Russey Community', [R('Rice',400,'2')]],
+    ['Trapeang Russey Community', [R('Rice',400,'2')]],
+    ['DAKLAK MONDOLKIRI APHIVATH CAOUTCHOUC Co.LTD', [R('Rubber',6000,'By Day')], 'Mondulkiri'],
+    ['Aphivoath Samaky Sangkae pir Community', [R('Rice',300,'2'), R('Cassava',300,'By Season')]],
+    ['Angkor Plywood', [R('Acacia',10000,'4'), R('Eucalyptus tree',5000,'4')]],
+    ['Samaky Pichborey Community.Ltd', [R('Rice',300,'2'), R('Cassava',300,'By Season')]],
+    ['Prasat Sambor Rung Roeang Moderm Agricultural Cooperative', [R('Cashew Nut',6000,'By Season')]],
+    ['Mai Narin Rice Farm', [R('Rice',3000,'By Season')]],
+    ['Chomreunphal Rangkesey Agricultural', [R('Rice',850,'By Season')]],
+    ['Green Dairy Co.Ltd', [R('Coconut',250,'By Season'), R('Grass',150,'By Season'), R('Cow',6000,'By Season','head')]],
+    ['Srauv Angka Sowathepheap Srok Eak Phnom', [R('Rice',1218,'By Season')]],
+    ['VIREAK BUNTHAM KASEKAM CO.LTD.', [R('Vegetable',30,'By Season')]],
+    ['Metpheap Presh Srey Agricaltural Cooperative', [R('Coconut',150,'By Season'), R('Grass',100,'By Season')]],
+    ['KTY Durain Farm', [R('Rubber',700,'By Season'), R('Durian',300,'By Season')]]
+  ];
+  function seedDocs(){
+    return SEED.map(function(x, i){ return { id: 's' + (i + 1), name: x[0], province: x[2] || '', order: i + 1, rows: x[1] }; });
+  }
+  function readStore(){
+    if (memStore) return memStore;
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw){ var parsed = JSON.parse(raw); if (Array.isArray(parsed)) return parsed; }
+    } catch (e) {}
+    return seedDocs();
+  }
+  function writeStore(list){
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); memStore = null; }
+    catch (e) { memStore = list; }
+  }
+  var listeners = [];
+  function emit(){
+    var list = readStore().slice().sort(function(a, b){ return (a.order || 0) - (b.order || 0); });
+    listeners.forEach(function(fn){ fn(list); });
+  }
+  var newId = function(){ return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
+  db = {
+    collection: function(){
+      return {
+        orderBy: function(){ return { onSnapshot: function(next){ listeners.push(function(list){
+          next({ docs: list.map(function(d){ return { id: d.id, data: function(){ return JSON.parse(JSON.stringify(d)); } }; }) });
+        }); emit(); } }; },
+        doc: function(id){
+          id = id || newId();
+          return {
+            set: function(data){
+              var list = readStore().filter(function(d){ return d.id !== id; });
+              var rec = JSON.parse(JSON.stringify(data)); rec.id = id;
+              list.push(rec); writeStore(list); emit();
+              return Promise.resolve();
+            },
+            delete: function(){
+              writeStore(readStore().filter(function(d){ return d.id !== id; })); emit();
+              return Promise.resolve();
+            }
+          };
+        }
+      };
+    }
+  };
+
+  /* ---------- file saving (replaces the Claude platform download prompt) ---------- */
+  downloads = {
+    save: function(req){
+      return new Promise(function(resolve, reject){
+        try {
+          var blob = req.data instanceof Blob ? req.data : new Blob([req.data], { type: 'text/csv;charset=utf-8' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url; a.download = req.filename;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+          resolve({ status: 'saved' });
+        } catch (e) { reject({ code: 'unavailable' }); }
+      });
+    }
+  };
+
+  /* Reset to the original sample records */
+  $('btn-reset').addEventListener('click', function(){
+    $('reset-confirm').hidden = false; $('btn-reset').hidden = true;
+  });
+  $('reset-no').addEventListener('click', function(){ $('reset-confirm').hidden = true; $('btn-reset').hidden = false; });
+  $('reset-yes').addEventListener('click', function(){
+    writeStore(seedDocs()); emit();
+    $('reset-confirm').hidden = true; $('btn-reset').hidden = false;
+    say('Records reset to the original list');
+  });
+
+  /* ---------- shared mode: Firebase Firestore ---------- */
+  var cfg = window.FIREBASE_CONFIG;
+  if (cfg && cfg.apiKey && cfg.projectId && window.firebase && firebase.firestore){
+    try {
+      firebase.initializeApp(cfg);
+      db = firebase.firestore();
+      shared = true;
+    } catch (e) { shared = false; }
+  }
+  function seedShared(){
+    if (!shared || seeding) return;
+    seeding = true; render();
+    var batch = db.batch(), base = Date.now();
+    seedDocs().forEach(function(d, i){
+      var rec = { name: d.name, province: d.province, rows: d.rows, order: base + i };
+      batch.set(db.collection('farms').doc(), rec);
+    });
+    batch.commit().then(function(){ seeding = false; say('Loaded the original 27 records'); }, function(){
+      seeding = false; render(); say('Could not load the records. Check the database rules.');
+    });
+  }
+  $('btn-reset').parentNode.hidden = false;
+  if (shared){
+    loaded = false;
+    $('foot-note').textContent = 'Shared database: every change is saved online and appears for everyone who has this page open. Anyone with the link can edit, so export a copy now and then.';
+    $('btn-reset').hidden = true;
+  } else {
+    loaded = true;
+    $('foot-note').textContent = 'Not shared yet. Records are saved in this browser only. To share them with your team, add your Firebase details to firebase-config.js (steps are in the README). Export and Upload also move records between devices.';
+  }
+  db.collection('farms').orderBy('order').onSnapshot(function(list){
+    farms = list.docs.map(function(d){ var x = d.data(); x.id = d.id; return x; });
+    loaded = true; loadError = false;
+    render();
+  }, function(){ loadError = true; render(); });
+})();
+</script>
+
+</body>
+</html>
